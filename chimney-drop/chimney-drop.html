@@ -136,14 +136,14 @@
 
 <!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
      Change the number (and BUILD below) each time you publish. -->
-<script src="data/palette.js?v=3.3"></script>
-<script src="data/sprites.js?v=3.3"></script>
+<script src="data/palette.js?v=3.4"></script>
+<script src="data/sprites.js?v=3.4"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
-const BUILD = '3.3';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
+const BUILD = '3.4';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -176,6 +176,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 const IMG = {};
 function load(spec) {
   if (!spec || IMG[spec.file]) return;
+  if (spec.build) return buildTeam(spec);
   const img = new Image();
   img.onload = () => {
     const m = spec.file.match(/-(\d+)f\.png$/i), n = m ? +m[1] : 1;
@@ -185,6 +186,31 @@ function load(spec) {
   img.onerror = () => console.warn('Sprite not found:', CFG.dir + spec.file);
   img.src = CFG.dir + spec.file;
   IMG[spec.file] = img;
+}
+// Santa team built at load from two pictures: sleigh on the left, reindeer strip on the right
+// (see `build` in sprites.js). Gives one strip the rest of the code treats like santa-6f.png.
+function buildTeam(spec) {
+  const b = spec.build, sl = new Image(), rd = new Image();
+  let left = 2;
+  IMG[spec.file] = {};   // not ready until both pictures load
+  const done = () => {
+    if (--left) return;
+    const n = b.reindeerFrames || 1, rw = rd.naturalWidth / n, rh = rd.naturalHeight, bob = b.sleighBob || 0;
+    const fw = sl.naturalWidth + rw, fh = Math.max(sl.naturalHeight + b.sleighY + bob, rh + b.reindeerY);
+    const c = document.createElement('canvas'); c.width = fw * n; c.height = fh;
+    const g = c.getContext('2d');
+    for (let f = 0; f < n; f++) {
+      g.drawImage(rd, f * rw, 0, rw, rh, f * fw + sl.naturalWidth, b.reindeerY, rw, rh);
+      g.drawImage(sl, f * fw, b.sleighY + Math.round(Math.sin(f / n * Math.PI * 2) * bob));
+    }
+    Object.assign(c, { complete: true, naturalWidth: c.width, naturalHeight: c.height, frames: n, fw });
+    IMG[spec.file] = c;
+  };
+  for (const [im, file] of [[sl, b.sleigh], [rd, b.reindeer]]) {
+    im.onload = done;
+    im.onerror = () => console.warn('Sprite not found:', CFG.dir + file);
+    im.src = CFG.dir + file;
+  }
 }
 const OB = CFG.obstacles, LB = CFG.levelBanner;
 // "LEVEL 2!" pictures: level-{n}.png for n = 2 .. upTo

@@ -6,7 +6,7 @@
 // -2f.png = a filename ending in -2f, -3f, ... is an animation strip:
 //           that many frames side by side, same width each.
 // A missing image is drawn as a coloured box, so the game never breaks.
-// sleigh.png and reindeer.png are no longer used (santa-6f.png replaces them) but are kept.
+// Santa's team is built from sleigh.png + reindeer-sprite.png (see santa.build). reindeer.png is no longer used.
 window.SPRITES_CONFIG = {
   // Overall game speed. 1 = original, 1.6 = 60% faster (town, gifts, obstacles, everything in play).
   gameSpeed: 1.6,
@@ -55,7 +55,12 @@ window.SPRITES_CONFIG = {
   // shortBelow / shortScale = on screens shorter than shortBelow screen pixels (phones on their side),
   //          Santa is drawn at shortScale size so he has room to fly up and down.
   santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 400,
-           smallBelow: 600, smallScale: 0.72, shortBelow: 500, shortScale: 0.8 },
+           smallBelow: 600, smallScale: 0.72, shortBelow: 500, shortScale: 0.8,
+           // build = put the team together from two pictures instead of using santa-6f.png:
+           //   sleigh.png on the left, the reindeer strip (reindeerFrames frames side by side) right after it.
+           //   sleighY / reindeerY push each picture down that many pixels; sleighBob = extra sleigh bob (keep 0: any bob breaks the reins, which line up edge to edge).
+           // Delete this line to go back to the single santa-6f.png strip.
+           build: { sleigh: 'sleigh.png', reindeer: 'reindeer-sprite.png', reindeerFrames: 6, sleighY: 8, reindeerY: 8, sleighBob: 0 } },
 
   // ---------------- Things to avoid ----------------
   // They fly in from the right. A flashing warning shows at the right edge for warnTime seconds first.

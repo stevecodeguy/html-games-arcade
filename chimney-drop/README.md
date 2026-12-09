@@ -16,13 +16,14 @@ Any PNG size works. `h` in `data/sprites.js` sets how tall it's drawn (the scree
 
 | File | What it is | Notes |
 |---|---|---|
-| `santa-6f.png` | Santa, sleigh and reindeer together, animated | FPO (placeholder). 6 frames side by side, each 320 × 164. Any frame count works: name it `santa-4f.png` etc. and update `sprites.js`. Set `dropX` so gifts fall from the sleigh |
+| `sleigh.png` + `reindeer-sprite.png` | Santa's team: the game puts the sleigh on the left and the reindeer animation right after it | `reindeer-sprite.png` = 6 frames side by side, each 170 × 148. Frame count, nudges and bob are under `santa.build` in `sprites.js`. Set `dropX` so gifts fall from the sleigh |
+| `santa-6f.png` | Old all-in-one Santa strip | FPO. Only used if you delete `santa.build` in `sprites.js` |
 | `owl-4f.png`, `plane-3f.png`, `balloon-3f.png`, `ufo-4f.png` | Things to avoid, animated | FPO. Fly in from the right. Add more under `obstacles.types` in `sprites.js` |
 | `incoming.png` | Warning that flashes at the right edge just before an obstacle arrives | FPO |
 | `joystick-base.png`, `joystick-knob.png` | On-screen joystick (phones, bottom left). Steers in any direction; push further to go faster | FPO. Sizes under `controls.stick`. `dpad.png` is the old 4-way pad, no longer used |
 | `drop-button.png` | On-screen DROP button (phones, bottom right) | FPO. Shown square, at `controls.drop.size` |
 | `level-2.png` … `level-10.png` | "LEVEL 2!" pictures | FPO. Above level 10 the words are drawn as text. Raise `levelBanner.upTo` if you add more |
-| `sleigh.png`, `reindeer.png` | Old still Santa and reindeer | No longer used. Kept for reference |
+| `reindeer.png` | Old still reindeer | No longer used. Kept for reference |
 | `gift-0.png` … `gift-2.png` | Falling gifts | One picked at random per drop. Add more by adding lines in `sprites.js` |
 | `house-0.png` … `house-4.png` | Houses | Set `chimneyX`, `chimneyY`, `roofY` per house in `sprites.js` so the chimney sits on the roof |
 | `chimney.png` | Chimney | Drawn behind the house, so its base can hide under the roof |
