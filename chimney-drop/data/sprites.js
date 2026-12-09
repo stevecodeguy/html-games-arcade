@@ -1,0 +1,128 @@
+// Edit this file to swap or resize images. Drop new PNGs in images/chimney-drop/
+// and point to them here. Reload the page to see the change.
+//
+// h       = how tall the image is drawn, in game pixels (the screen is 800 tall).
+//           Width follows the image's own shape, so any PNG size works.
+// -2f.png = a filename ending in -2f, -3f, ... is an animation strip:
+//           that many frames side by side, same width each.
+// A missing image is drawn as a coloured box, so the game never breaks.
+// sleigh.png and reindeer.png are no longer used (santa-6f.png replaces them) but are kept.
+window.SPRITES_CONFIG = {
+  // Overall game speed. 1 = original, 1.6 = 60% faster (town, gifts, obstacles, everything in play).
+  gameSpeed: 1.6,
+
+  startGifts: 15,      // gifts in the sleigh at the start
+
+  // ---------------- Levels ----------------
+  // levelUpEvery = how many gifts you must land in chimneys to go up a level (5 = level 2 at 5, level 3 at 10...).
+  // levelBreak   = seconds of empty snow after a level-up: no new houses, no new obstacles. Then the new level starts.
+  // Each line below is one level:
+  //   speed       = how fast the town scrolls past (the old game started at 170)
+  //   avoidEvery  = [shortest, longest] wait between obstacles, in seconds
+  //   maxOnScreen = most obstacles flying at the same time
+  // After the last line, every new level keeps the last line's settings.
+  levelUpEvery: 5,
+  levelBreak: 1.5,
+  // true = at a level-up, houses still ahead of Santa fade away so there's only snow in front of him.
+  // false = they stay and scroll past (on wide screens the snow then reaches Santa a few seconds later).
+  levelClearHouses: true,
+  levels: [
+    { speed: 140, avoidEvery: [6, 9],     maxOnScreen: 1 },   // Level 1: slow, few obstacles
+    { speed: 160, avoidEvery: [4.5, 6.5], maxOnScreen: 1 },   // Level 2
+    { speed: 180, avoidEvery: [3.5, 5],   maxOnScreen: 2 },   // Level 3: two at once from here on
+    { speed: 200, avoidEvery: [3, 4.5],   maxOnScreen: 2 },
+    { speed: 220, avoidEvery: [2.5, 4],   maxOnScreen: 2 },
+    { speed: 240, avoidEvery: [2.2, 3.5], maxOnScreen: 2 },
+    { speed: 260, avoidEvery: [2, 3],     maxOnScreen: 2 },
+    { speed: 280, avoidEvery: [1.8, 2.6], maxOnScreen: 2 }
+  ],
+  // "LEVEL 2!" picture. {n} is swapped for the level number, so level 3 uses level-3.png.
+  // upTo = highest level that has a picture; above that the words are drawn as text.
+  // It fades in fast, then fades out after `show` seconds. Fly Santa into it to pop it early.
+  levelBanner: { file: 'level-{n}.png', h: 110, upTo: 10, fadeIn: 0.15, show: 1.5 },
+
+  dir: 'images/chimney-drop/',
+
+  // ---------------- Santa ----------------
+  // One animation strip with Santa, sleigh and reindeer together (santa-6f.png = 6 frames side by side).
+  // h      = how tall it is drawn. dropX = where across the picture the gift falls from (0 = left edge,
+  //          1 = right edge; 0.234 is the middle of the sleigh). fps = animation speed.
+  // speed  = how fast Santa moves with the keys or the pad, in game pixels per second.
+  // top / bottom = how high and how low Santa can fly (top edge / bottom edge of the picture).
+  //          bottom 400 keeps the sleigh just above the tallest chimney.
+  // smallBelow / smallScale = on screens narrower than smallBelow (phones held upright),
+  //          Santa is drawn at smallScale size so there is room to move.
+  santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 400,
+           smallBelow: 600, smallScale: 0.72 },
+
+  // ---------------- Things to avoid ----------------
+  // They fly in from the right. A flashing warning shows at the right edge for warnTime seconds first.
+  // Getting hit costs hitGifts gifts and hitScore points, resets the streak, and Santa blinks
+  // (can't be hit) for safeTime seconds.
+  // Each type: h = drawn height. speed = how fast it flies on its own (it also gets half the town's
+  // speed added). wave / waveRate = how far and how fast it bobs up and down. fps = animation speed.
+  // Add a new one by saving an animation strip (name-4f.png etc.) and adding a line.
+  obstacles: {
+    warnTime: 0.9,
+    incoming: { file: 'incoming.png', h: 44 },
+    hitGifts: 1, hitScore: 0, safeTime: 1.5,
+    types: [
+      { name: 'owl',     file: 'owl-4f.png',     h: 70,  speed: 110, wave: 28, waveRate: 2.5, fps: 8 },
+      { name: 'plane',   file: 'plane-3f.png',   h: 56,  speed: 300, wave: 0,  waveRate: 0,   fps: 14 },
+      { name: 'balloon', file: 'balloon-3f.png', h: 105, speed: 30,  wave: 16, waveRate: 1,   fps: 4 },
+      { name: 'ufo',     file: 'ufo-4f.png',     h: 54,  speed: 180, wave: 55, waveRate: 4,   fps: 10 }
+    ]
+  },
+
+  // ---------------- On-screen controls (phones) ----------------
+  // show: 'touch' = only on touch screens, 'always' = on every screen (handy for testing on a
+  // computer), 'never' = hidden. Adding ?controls=1 to the page address also forces them on.
+  // size = how wide each is drawn, in screen pixels.
+  controls: {
+    show: 'touch',
+    dpad: { file: 'dpad.png', size: 150 },
+    drop: { file: 'drop-button.png', size: 120 }
+  },
+
+  dir: 'images/chimney-drop/',
+
+  // One is picked at random for each drop
+  gifts: [
+    { file: 'gift-0.png', h: 40 },
+    { file: 'gift-1.png', h: 38 },
+    { file: 'gift-2.png', h: 38 }
+  ],
+
+  // chimneyX = where the chimney stands, across the house (0 = left edge, 1 = right edge)
+  // chimneyY = where the chimney's base sits, down from the top (0 = top, 1 = bottom).
+  //            The chimney is drawn BEHIND the house, so its base can hide under the roof.
+  // roofY    = how far down the roof edge is at the chimney (gifts that hit below this bounce off)
+  // signX    = optional: where the naughty sign's centre sits across the house (0-1). Leave out for the
+  //            default (near the left edge). signXMirrored does the same for the mirrored house.
+  houses: [
+    { file: 'house-0.png', h: 250, chimneyX: 0.72, chimneyY: 0.24, roofY: 0.16 },
+    { file: 'house-1.png', h: 300, chimneyX: 0.30, chimneyY: 0.22, roofY: 0.15 },
+    { file: 'house-2.png', h: 220, chimneyX: 0.74, chimneyY: 0.26, roofY: 0.17 },
+    { file: 'house-3.png', h: 280, chimneyX: 0.28, chimneyY: 0.29, roofY: 0.15, signXMirrored: 0.22 },   // wide snow bank on the right (left when mirrored)
+    { file: 'house-4.png', h: 240, chimneyX: 0.74, chimneyY: 0.24, roofY: 0.16 }
+  ],
+  // Mirror houses at random for more variety (set to false to turn off)
+  houseFlip: true,
+  chimney: { file: 'chimney.png', h: 80 },
+  naughtySign: { file: 'naughty-sign.png', h: 88 },
+
+  // Background
+  // SIX12 logo where the moon used to be. right / top = distance from the screen's
+  // top-right corner. On phones (where the reindeer would cover it at the start) it moves up
+  // between the score boxes, above Santa, at narrowH tall; narrowSleighDrop
+  // starts Santa a little lower to make room. glow: null = none; to add one back, use
+  // glow: { color: 'rgba(190, 215, 255, 0.55)', blur: 22 }
+  // To bring the moon back: file: 'moon.png', h: 90, glow: null
+  skyLogo: { file: 'six12-logo-neg.png', h: 52, right: 50, top: 100, narrowH: 42, narrowSleighDrop: 20, alpha: 0.95,
+             glow: null },
+  cloud: { file: 'cloud.png', h: 60 },
+  trees: [
+    { file: 'tree-0.png', h: 120 },
+    { file: 'tree-1.png', h: 110 }
+  ]
+};

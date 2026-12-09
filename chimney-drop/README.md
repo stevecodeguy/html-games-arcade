@@ -1,0 +1,77 @@
+# Chimney Drop (v3)
+
+Open `chimney-drop.html` in a browser.
+
+- **Move Santa:** arrow keys or WASD. On phones, the pad in the bottom left.
+- **Drop a gift:** Space. On phones, the DROP button in the bottom right (tapping the sky also drops).
+- To see the phone controls on a computer, add `?controls=1` to the page address, or set `controls.show: 'always'` in `data/sprites.js`.
+
+## Swap images
+
+1. Save the new PNG in `images/chimney-drop/`.
+2. Either use the same filename as the old one, or change the filename in `data/sprites.js`.
+3. Reload the page.
+
+Any PNG size works. `h` in `data/sprites.js` sets how tall it's drawn (the screen is 800 tall). A missing file shows as a red box with its filename.
+
+| File | What it is | Notes |
+|---|---|---|
+| `santa-6f.png` | Santa, sleigh and reindeer together, animated | FPO (placeholder). 6 frames side by side, each 320 × 164. Any frame count works: name it `santa-4f.png` etc. and update `sprites.js`. Set `dropX` so gifts fall from the sleigh |
+| `owl-4f.png`, `plane-3f.png`, `balloon-3f.png`, `ufo-4f.png` | Things to avoid, animated | FPO. Fly in from the right. Add more under `obstacles.types` in `sprites.js` |
+| `incoming.png` | Warning that flashes at the right edge just before an obstacle arrives | FPO |
+| `dpad.png` | On-screen pad (phones, bottom left) | FPO. Shown square, at `controls.dpad.size` screen pixels |
+| `drop-button.png` | On-screen DROP button (phones, bottom right) | FPO. Shown square, at `controls.drop.size` |
+| `level-2.png` … `level-10.png` | "LEVEL 2!" pictures | FPO. Above level 10 the words are drawn as text. Raise `levelBanner.upTo` if you add more |
+| `sleigh.png`, `reindeer.png` | Old still Santa and reindeer | No longer used. Kept for reference |
+| `gift-0.png` … `gift-2.png` | Falling gifts | One picked at random per drop. Add more by adding lines in `sprites.js` |
+| `house-0.png` … `house-4.png` | Houses | Set `chimneyX`, `chimneyY`, `roofY` per house in `sprites.js` so the chimney sits on the roof |
+| `chimney.png` | Chimney | Drawn behind the house, so its base can hide under the roof |
+| `naughty-sign.png` | Sign on naughty houses | |
+| `six12-logo-neg.png` | SIX12 logo in the sky (replaces the moon) | Size, position, opacity and glow are under `skyLogo` in `sprites.js` |
+| `moon.png`, `cloud.png`, `tree-0.png`, `tree-1.png` | Background | `moon.png` is no longer used but kept in case you want it back |
+
+## Levels and speed
+
+All in `data/sprites.js`:
+- `gameSpeed`: overall speed multiplier for everything in play (1.6 = 60% faster).
+- `levelUpEvery`: gifts landed in chimneys to go up a level (5 = level 2 at 5, level 3 at 10, and so on).
+- `levels`: one line per level. `speed` = how fast the town scrolls. `avoidEvery` = shortest and longest wait between obstacles, in seconds. `maxOnScreen` = most obstacles at once (1 for levels 1–2, 2 from level 3).
+- `levelBreak`: on a level-up, obstacles already flying fade away, then this many seconds pass with no new houses and no new obstacles (just snow). Play keeps going. Then the new level's speed and obstacles start.
+- `levelClearHouses`: `true` = at a level-up, houses still ahead of Santa fade away, so it's only snow in front of him. `false` = they stay and scroll past.
+- `levelBanner`: the "LEVEL N!" picture fades in fast and fades out after `show` seconds. Fly the middle of Santa into it to pop it early. It shrinks to fit phone screens.
+
+## Things to avoid
+
+`obstacles` in `sprites.js`. A warning flashes at the right edge, then the obstacle flies in. Getting hit costs `hitGifts` gifts (default 1) and `hitScore` points (default 0), resets the streak, and Santa blinks for `safeTime` seconds, during which he can't be hit again.
+
+## Santa
+
+`santa` in `sprites.js`: `speed` (how fast he moves), `top` / `bottom` (how high and low he can fly; `bottom` keeps him above the tallest chimney), and `smallBelow` / `smallScale` (smaller Santa on narrow phone screens so there's room to move).
+
+## Naughty houses
+
+`naughty` in `sprites.js`: `skipFirst` safe houses at the start, `chance` per house after that, and at least one every `atLeastEvery` houses. Two never appear in a row. The sign sits at the left front of each house; `signX` / `signXMirrored` move it per house.
+
+## House order
+
+Houses are dealt from a shuffled deck: all of them appear once before any repeats, and the same house never appears more than twice in a row. Each house is also mirrored at random, which doubles the variety (set `houseFlip: false` in `sprites.js` to turn that off). Adding a house PNG and a line in `sprites.js` adds it to the deck automatically.
+
+## Change colours
+
+Edit `data/palette.js` (sky, hills, snow, text and button colours).
+
+## Scoring
+
+- Chimney: +10. Dead centre: +5 more.
+- Each hit in a row adds +5 more. Every 3 in a row gives a bonus gift.
+- Naughty house: -10 and the streak resets.
+- Hit by an obstacle: -1 gift and the streak resets.
+- 15 gifts (`startGifts`). The game ends when they run out.
+
+## Testing only box (start screen)
+
+A red dashed box under the "FPO - Testing Only" stamp:
+- **Infinite gifts**: gifts never run out (shown as ∞), so you can't lose. Getting hit still blinks Santa but costs nothing.
+- **Start level**: start the game at any level from 1 to 10. Each level-up after that still needs 5 landed gifts.
+
+To remove it for the full game, delete the `<div id="testBox">` block in `chimney-drop.html`. It sits on top of the page (not in the layout), so nothing else moves, and the code falls back to a normal game when the box is gone.
