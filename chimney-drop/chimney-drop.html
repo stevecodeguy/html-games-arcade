@@ -136,14 +136,14 @@
 
 <!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
      Change the number (and BUILD below) each time you publish. -->
-<script src="data/palette.js?v=3.4"></script>
-<script src="data/sprites.js?v=3.4"></script>
+<script src="data/palette.js?v=3.5"></script>
+<script src="data/sprites.js?v=3.5"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
-const BUILD = '3.4';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
+const BUILD = '3.5';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -184,7 +184,7 @@ function load(spec) {
     img.fw = img.naturalWidth / img.frames;
   };
   img.onerror = () => console.warn('Sprite not found:', CFG.dir + spec.file);
-  img.src = CFG.dir + spec.file;
+  img.src = CFG.dir + spec.file + '?v=' + BUILD;   // build number: phones fetch new images, not a saved copy
   IMG[spec.file] = img;
 }
 // Santa team built at load from two pictures: sleigh on the left, reindeer strip on the right
@@ -209,7 +209,7 @@ function buildTeam(spec) {
   for (const [im, file] of [[sl, b.sleigh], [rd, b.reindeer]]) {
     im.onload = done;
     im.onerror = () => console.warn('Sprite not found:', CFG.dir + file);
-    im.src = CFG.dir + file;
+    im.src = CFG.dir + file + '?v=' + BUILD;
   }
 }
 const OB = CFG.obstacles, LB = CFG.levelBanner;
@@ -719,7 +719,7 @@ function updateControls() {
 function setupControl(el, spec) {
   el.style.width = el.style.height = spec.size + 'px';
   el.onerror = () => { el.classList.add('missing'); console.warn('Sprite not found:', CFG.dir + spec.file); };
-  el.src = CFG.dir + spec.file;
+  el.src = CFG.dir + spec.file + '?v=' + BUILD;
 }
 $('levelEvery').textContent = CFG.levelUpEvery ?? 5;
 if ($('buildTag')) $('buildTag').textContent = BUILD;
