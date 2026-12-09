@@ -17,12 +17,13 @@ Any PNG size works. `h` in `data/sprites.js` sets how tall it's drawn (the scree
 | File | What it is | Notes |
 |---|---|---|
 | `sleigh.png` + `reindeer-sprite.png` | Santa's team: the game puts the sleigh on the left and the reindeer animation right after it | `reindeer-sprite.png` = 6 frames side by side, each 170 × 148. Frame count, nudges and bob are under `santa.build` in `sprites.js`. Set `dropX` so gifts fall from the sleigh |
+| (no file) | Rudolph's glowing red nose on the lead reindeer | Drawn by the game. If the reindeer art changes, update the nose spot for each frame in `santa.build.noseGlow.points` (`sprites.js`) |
 | `santa-6f.png` | Old all-in-one Santa strip | FPO. Only used if you delete `santa.build` in `sprites.js` |
 | `owl-4f.png`, `plane-3f.png`, `balloon-3f.png`, `ufo-4f.png` | Things to avoid, animated | FPO. Fly in from the right. Add more under `obstacles.types` in `sprites.js` |
 | `incoming.png` | Warning that flashes at the right edge just before an obstacle arrives | FPO |
 | `joystick-base.png`, `joystick-knob.png` | On-screen joystick (phones, bottom left). Steers in any direction; push further to go faster | FPO. Sizes under `controls.stick`. `dpad.png` is the old 4-way pad, no longer used |
 | `drop-button.png` | On-screen DROP button (phones, bottom right) | FPO. Shown square, at `controls.drop.size` |
-| `level-2.png` … `level-10.png` | "LEVEL 2!" pictures | FPO. Above level 10 the words are drawn as text. Raise `levelBanner.upTo` if you add more |
+| `level-letter-L.png`, `level-letter-E.png`, `level-letter-V.png`, `level-digit-0.png` … `level-digit-9.png`, `level-bang.png`, `level-sparkle.png` | The "LEVEL 12!" banner, one piece per letter, digit and "!", plus the corner star | The game puts the pieces side by side, so any level number works. Keep all pieces the same height. If the spacing looks off, change `levelBanner.overlap` and `space`. `level-2.png` … `level-10.png` are no longer used |
 | `reindeer.png` | Old still reindeer | No longer used. Kept for reference |
 | `gift-0.png` … `gift-2.png` | Falling gifts | One picked at random per drop. Add more by adding lines in `sprites.js` |
 | `house-0.png` … `house-4.png` | Houses | Set `chimneyX`, `chimneyY`, `roofY` per house in `sprites.js` so the chimney sits on the roof |
@@ -39,7 +40,7 @@ All in `data/sprites.js`:
 - `levels`: one line per level. `speed` = how fast the town scrolls. `avoidEvery` = shortest and longest wait between obstacles, in seconds. `maxOnScreen` = most obstacles at once (1 for levels 1–2, 2 from level 3).
 - `levelBreak`: on a level-up, obstacles already flying fade away, then this many seconds pass with no new houses and no new obstacles (just snow). Play keeps going. Then the new level's speed and obstacles start.
 - `levelClearHouses`: `true` = at a level-up, houses still ahead of Santa fade away, so it's only snow in front of him. `false` = they stay and scroll past.
-- `levelBanner`: the "LEVEL N!" picture fades in fast and fades out after `show` seconds. Fly the middle of Santa into it to pop it early. It shrinks to fit phone screens.
+- `levelBanner`: the "LEVEL N!" banner. Each letter bounces in one at a time (`stagger` seconds apart, `drop` seconds to land), then stars twinkle at the corners. It fades out after `show` seconds. Fly the middle of Santa into it to pop it early. It shrinks to fit phone screens.
 
 ## Things to avoid
 
@@ -61,6 +62,16 @@ Houses are dealt from a shuffled deck: all of them appear once before any repeat
 
 Edit `data/palette.js` (sky, hills, snow, text and button colours).
 
+## Music and sound effects
+
+Settings are in `data/sounds.js`. Sound files go in `sounds/`.
+- **Music:** `sounds/jingle-bells.mp3` loops while you play. To change it, drop in a new mp3 and update `music.file`. `music.volume` goes from 0 to 1.
+- **Effects:** the game makes each sound itself: drop, chimney, perfect, bonus gift, naughty, miss, hit by an obstacle, level up, banner pop, start and game over. To use a recorded sound instead, put the file in `sounds/` and its name next to the effect, e.g. `drop: 'whoosh.mp3'`.
+- **On/off:** music and sound effects switch separately. Buttons on the start screen and in the Gifts left box (🎵 music, 🔊 sounds), or keys M (music) and N (sounds). Both choices are remembered.
+- Browsers only allow sound after a tap or key press, so sound starts when you press Start.
+
+Music credit: "Jingle Bells" by ChristmasSongs, CC0 (public domain, no credit needed): https://opengameart.org/node/107904
+
 ## Scoring
 
 - Chimney: +10. Dead centre: +5 more.
@@ -73,10 +84,10 @@ Edit `data/palette.js` (sky, hills, snow, text and button colours).
 
 A red dashed box under the "FPO - Testing Only" stamp:
 - **Infinite gifts**: gifts never run out (shown as ∞), so you can't lose. Getting hit still blinks Santa but costs nothing.
-- **Start level**: start the game at any level from 1 to 10. Each level-up after that still needs 5 landed gifts.
+- **Start level**: start the game at any level from 1 to 20. Each level-up after that still needs 5 landed gifts.
 
 To remove it for the full game, delete the `<div id="testBox">` block in `chimney-drop.html`. It sits on top of the page (not in the layout), so nothing else moves, and the code falls back to a normal game when the box is gone.
 
 ## Publishing
 
-GitHub Pages lets phones keep a saved copy of each file for up to 10 minutes. Each time you publish, raise the build number in `chimney-drop.html` (`BUILD`, plus the two `?v=` numbers on the script tags). Phones then fetch the matching settings files, and the Testing only box shows which build you are running.
+GitHub Pages lets phones keep a saved copy of each file for up to 10 minutes. Each time you publish, raise the build number in `chimney-drop.html` (`BUILD`, plus the three `?v=` numbers on the script tags). Phones then fetch the matching settings files, and the Testing only box shows which build you are running.

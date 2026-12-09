@@ -36,10 +36,15 @@ window.SPRITES_CONFIG = {
     { speed: 260, avoidEvery: [2, 3],     maxOnScreen: 2 },
     { speed: 280, avoidEvery: [1.8, 2.6], maxOnScreen: 2 }
   ],
-  // "LEVEL 2!" picture. {n} is swapped for the level number, so level 3 uses level-3.png.
-  // upTo = highest level that has a picture; above that the words are drawn as text.
-  // It fades in fast, then fades out after `show` seconds. Fly Santa into it to pop it early.
-  levelBanner: { file: 'level-{n}.png', h: 110, upTo: 10, fadeIn: 0.15, show: 1.5 },
+  // "LEVEL 12!" banner, built from one picture per letter, so any level number works.
+  // word = the letters, each from letter ({c} = the letter, e.g. level-letter-E.png). digit ({d} = 0..9) and bang = the "!".
+  // sparkle = the little star that twinkles at the corners once the letters land.
+  // All pieces are the same height. overlap = picture pixels each piece slides under the one before it
+  // (the pieces have empty space at their sides). space = extra gap between the word and the number.
+  // Each piece bounces in `stagger` seconds after the one before, taking `drop` seconds to land.
+  // The banner fades out after `show` seconds. Fly Santa into it to pop it early.
+  levelBanner: { word: 'LEVEL', letter: 'level-letter-{c}.png', digit: 'level-digit-{d}.png', bang: 'level-bang.png',
+                 sparkle: 'level-sparkle.png', h: 110, overlap: 35, space: 36, stagger: 0.07, drop: 0.4, fadeIn: 0.15, show: 2.2 },
 
   dir: 'images/chimney-drop/',
 
@@ -49,18 +54,23 @@ window.SPRITES_CONFIG = {
   //          1 = right edge; 0.234 is the middle of the sleigh). fps = animation speed.
   // speed  = how fast Santa moves with the keys or the pad, in game pixels per second.
   // top / bottom = how high and how low Santa can fly (top edge / bottom edge of the picture).
-  //          bottom 400 keeps the sleigh just above the tallest chimney.
+  //          The game also never lets Santa's picture dip into the tallest house or its chimney, so he can
+  //          skim just over the highest roof. Obstacles always fly high enough that Santa can duck under the lowest one.
   // smallBelow / smallScale = on screens narrower than smallBelow (phones held upright),
   //          Santa is drawn at smallScale size so there is room to move.
   // shortBelow / shortScale = on screens shorter than shortBelow screen pixels (phones on their side),
   //          Santa is drawn at shortScale size so he has room to fly up and down.
-  santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 400,
+  santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 480,
            smallBelow: 600, smallScale: 0.72, shortBelow: 500, shortScale: 0.8,
            // build = put the team together from two pictures instead of using santa-6f.png:
            //   sleigh.png on the left, the reindeer strip (reindeerFrames frames side by side) right after it.
            //   sleighY / reindeerY push each picture down that many pixels; sleighBob = extra sleigh bob (keep 0: any bob breaks the reins, which line up edge to edge).
            // Delete this line to go back to the single santa-6f.png strip.
-           build: { sleigh: 'sleigh.png', reindeer: 'reindeer-sprite.png', reindeerFrames: 6, sleighY: 8, reindeerY: 8, sleighBob: 0 } },
+           build: { sleigh: 'sleigh.png', reindeer: 'reindeer-sprite.png', reindeerFrames: 6, sleighY: 8, reindeerY: 8, sleighBob: 0,
+                   // Rudolph nose: a glowing red dot on the lead reindeer. points = the nose in each reindeer frame
+                   // (x, y in reindeer-sprite.png pixels, frame 1 first). New reindeer art = new points. size = glow size,
+                   // pulse = how fast it throbs, color = red, green, blue. Delete noseGlow to turn it off.
+                   noseGlow: { points: [[154, 52], [155, 74], [154, 71], [158, 63], [134, 40], [138, 48]], size: 11, pulse: 6, color: '255, 40, 40' } } },
 
   // ---------------- Things to avoid ----------------
   // They fly in from the right. A flashing warning shows at the right edge for warnTime seconds first.

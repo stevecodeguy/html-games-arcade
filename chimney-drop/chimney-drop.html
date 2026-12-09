@@ -20,6 +20,12 @@
   .hud-box { background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 14px; padding: 8px 16px; }
   .hud-label { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; opacity: .75; }
   .hud-value { font-family: 'Montserrat', sans-serif; font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .snd-btn { pointer-events: auto; cursor: pointer; border: 0; border-radius: 50%; width: 34px; height: 34px; font-size: 17px; line-height: 1;
+             background: rgba(255,255,255,.14); color: #fff; }
+  .hud-gifts { display: flex; align-items: center; gap: 10px; }
+  .snd-btn.off { opacity: .45; text-decoration: line-through; }
+  .snd-row { display: flex; gap: 8px; }
+  #overlay .snd-row .snd-btn { width: auto; height: auto; border-radius: 99px; padding: 8px 16px; font-family: inherit; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.14); color: #fff; }
   .hud-level { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--good); }
 
   /* On-screen controls (phones): the pad bottom left, the Drop button bottom right.
@@ -102,7 +108,7 @@
 
 <div id="hud" hidden>
   <div class="hud-box"><div class="hud-label">Score</div><div class="hud-value" id="scoreVal">0</div><div class="hud-level" id="levelVal">Level 1</div></div>
-  <div class="hud-box"><div class="hud-label">Gifts left</div><div class="hud-value" id="giftsVal">0</div></div>
+  <div class="hud-box hud-gifts"><div><div class="hud-label">Gifts left</div><div class="hud-value" id="giftsVal">0</div></div><button id="musicBtn" class="snd-btn" aria-label="Music on or off">🎵</button><button id="sfxBtn" class="snd-btn" aria-label="Sound effects on or off">🔊</button></div>
 </div>
 
 <div id="stickZone" class="ctl" hidden><div id="stick"><img id="stickBase" alt="" draggable="false"><img id="stickKnob" alt="" draggable="false"></div></div>
@@ -127,6 +133,7 @@
   </div>
   <p id="finalMsg" hidden></p>
   <button id="startBtn">Start</button>
+  <div class="snd-row"><button id="musicBtnStart" class="snd-btn"></button><button id="sfxBtnStart" class="snd-btn"></button></div>
   <button id="enterBtn" class="secondary" hidden>Enter to win a $10 gift card</button>
   <p id="entryNote" hidden>Entry form goes here. Not built in the prototype.</p>
   <div class="controls-box" id="controlsHelp">Move: arrow keys or WASD · Drop: Space</div>
@@ -136,14 +143,15 @@
 
 <!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
      Change the number (and BUILD below) each time you publish. -->
-<script src="data/palette.js?v=3.5"></script>
-<script src="data/sprites.js?v=3.5"></script>
+<script src="data/palette.js?v=3.7"></script>
+<script src="data/sprites.js?v=3.7"></script>
+<script src="data/sounds.js?v=3.7"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
-const BUILD = '3.5';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
+const BUILD = '3.7';   // shown in the Testing only box; match the ?v= numbers on the three script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -203,7 +211,7 @@ function buildTeam(spec) {
       g.drawImage(rd, f * rw, 0, rw, rh, f * fw + sl.naturalWidth, b.reindeerY, rw, rh);
       g.drawImage(sl, f * fw, b.sleighY + Math.round(Math.sin(f / n * Math.PI * 2) * bob));
     }
-    Object.assign(c, { complete: true, naturalWidth: c.width, naturalHeight: c.height, frames: n, fw });
+    Object.assign(c, { complete: true, naturalWidth: c.width, naturalHeight: c.height, frames: n, fw, sleighW: sl.naturalWidth });
     IMG[spec.file] = c;
   };
   for (const [im, file] of [[sl, b.sleigh], [rd, b.reindeer]]) {
@@ -213,9 +221,11 @@ function buildTeam(spec) {
   }
 }
 const OB = CFG.obstacles, LB = CFG.levelBanner;
-// "LEVEL 2!" pictures: level-{n}.png for n = 2 .. upTo
-const bannerSpecs = {};
-for (let n = 2; n <= (LB.upTo ?? 10); n++) bannerSpecs[n] = { file: LB.file.replace('{n}', n), h: LB.h };
+// "LEVEL N!" banner pieces: one picture per letter, digit and "!" (levelBanner in sprites.js)
+const bannerSpecs = {}, bannerSpec = file => bannerSpecs[file] ??= { file, h: LB.h };
+const bannerLetter = c => bannerSpec(LB.letter.replace('{c}', c)), bannerDigit = d => bannerSpec(LB.digit.replace('{d}', d));
+[...new Set(LB.word)].forEach(bannerLetter); for (let d = 0; d <= 9; d++) bannerDigit(d);
+bannerSpec(LB.bang); if (LB.sparkle) bannerSpec(LB.sparkle);
 [CFG.santa, CFG.chimney, CFG.naughtySign, CFG.skyLogo, CFG.cloud, OB.incoming, ...OB.types,
  ...CFG.gifts, ...CFG.houses, ...CFG.trees, ...Object.values(bannerSpecs)].forEach(load);
 const ready = spec => { const i = IMG[spec.file]; return i && i.complete && i.naturalWidth > 0 && i.fw; };
@@ -238,6 +248,112 @@ function drawSprite(spec, x, y, { h = spec.h, frame = 0, rot = 0, alpha = 1, fli
   }
   ctx.restore();
   return w;
+}
+
+// ------------------------------------------------------------
+// Sound: music + effects (settings in data/sounds.js). Effects are made in code unless a file is set.
+// Browsers only allow sound after a tap or key press, so it all starts on Start.
+// ------------------------------------------------------------
+const SND = window.SOUNDS_CONFIG || { dir: 'sounds/', effects: {} };
+// Music and sound effects switch on and off separately; both choices are remembered.
+let actx = null, sfxOut = null, musicOff = false, sfxOff = false;
+try { musicOff = localStorage.getItem('chimney-drop-music-off') === '1'; sfxOff = localStorage.getItem('chimney-drop-sfx-off') === '1'; } catch {}
+const music = SND.music ? new Audio(SND.dir + SND.music.file + '?v=' + BUILD) : null;
+if (music) { music.loop = true; music.volume = SND.music.volume ?? 0.18; music.preload = 'auto'; }
+function audioStart() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    actx = new AC(); sfxOut = actx.createGain(); sfxOut.gain.value = SND.effectsVolume ?? 0.6; sfxOut.connect(actx.destination);
+    // iPhones ignore music.volume, so on the web the music goes through a volume knob here instead.
+    // Not on file:// (opened from a folder): Chrome would play it silent there.
+    if (music && location.protocol.startsWith('http')) {
+      const g = actx.createGain(); g.gain.value = SND.music.volume ?? 0.18; music.volume = 1;
+      actx.createMediaElementSource(music).connect(g); g.connect(actx.destination);
+    }
+  }
+  if (actx.state === 'suspended') actx.resume();
+  if (music && !musicOff && music.paused) music.play().catch(() => {});
+}
+function tone(freq, at, dur, { type = 'sine', vol = 0.3, to = null } = {}) {
+  const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(sfxOut); o.start(t); o.stop(t + dur + 0.05);
+}
+let noiseBuf = null;
+function noise(at, dur, { vol = 0.2, freq = 3000, q = 1 } = {}) {
+  if (!noiseBuf) { noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = actx.currentTime + at, src = actx.createBufferSource(), flt = actx.createBiquadFilter(), g = actx.createGain();
+  src.buffer = noiseBuf; flt.type = 'bandpass'; flt.frequency.value = freq; flt.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxOut); src.start(t); src.stop(t + dur + 0.05);
+}
+// Slide whistle / cartoon boing: pitch glides f0 -> f1 with a wobble (vibRate times a second, vibDepth Hz)
+function slide(f0, f1, at, dur, { type = 'sine', vol = 0.2, vibRate = 0, vibDepth = 0 } = {}) {
+  const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  if (vibRate) { const l = actx.createOscillator(), lg = actx.createGain(); l.frequency.value = vibRate; lg.gain.value = vibDepth; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(sfxOut); o.start(t); o.stop(t + dur + 0.05);
+}
+const jingle = (at, n = 4, vol = 0.12) => { for (let i = 0; i < n; i++) { const d = at + i * 0.035 + Math.random() * 0.02; noise(d, 0.08, { vol, freq: 6500 + Math.random() * 2000, q: 8 }); bell(2200 + Math.random() * 900, d, vol * 0.4); } };
+// A bell = a note plus two out-of-tune overtones
+const bell = (f, at, vol = 0.2) => { tone(f, at, 0.7, { vol }); tone(f * 2.76, at, 0.35, { vol: vol * 0.35 }); tone(f * 5.4, at, 0.18, { vol: vol * 0.15 }); };
+const SYNTH = {
+  start:     () => { for (let i = 0; i < 7; i++) { noise(i * 0.06, 0.1, { vol: 0.15, freq: 7000, q: 6 }); bell(2000 + Math.random() * 500, i * 0.06, 0.05); } },
+  drop:      () => { jingle(0, 3, 0.1); slide(1500, 520, 0.03, 0.38, { vol: 0.16, vibRate: 9, vibDepth: 40 }); },
+  chimney:   () => { bell(1319, 0, 0.2); bell(1976, 0.08, 0.16); },
+  perfect:   () => { bell(1319, 0, 0.18); bell(1976, 0.07, 0.16); bell(2637, 0.14, 0.14); },
+  bonus:     () => [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.2 + i * 0.06, 0.12)),
+  // Naughty list: a lump of coal clunks down the chimney, then a sad trombone "wah wah wah waaah"
+  naughty:   () => { tone(140, 0, 0.12, { type: 'square', vol: 0.12, to: 70 }); noise(0, 0.1, { vol: 0.18, freq: 700, q: 3 });
+               [[311, 0.18], [294, 0.4], [277, 0.62]].forEach(([fr, at]) => slide(fr, fr * 0.97, at, 0.2, { type: 'sawtooth', vol: 0.08 }));
+               slide(262, 233, 0.84, 0.7, { type: 'sawtooth', vol: 0.09, vibRate: 6, vibDepth: 8 }); },
+  miss:      () => { tone(170, 0, 0.2, { vol: 0.25, to: 60 }); noise(0, 0.12, { vol: 0.08, freq: 500 }); },
+  hit:       () => { tone(900, 0, 0.06, { type: 'square', vol: 0.12, to: 300 }); noise(0, 0.06, { vol: 0.2, freq: 1800, q: 2 });
+               slide(420, 110, 0.04, 0.55, { type: 'triangle', vol: 0.22, vibRate: 22, vibDepth: 70 });
+               for (let i = 0; i < 6; i++) bell(2600 - i * 220 + Math.random() * 80, 0.1 + i * 0.07, 0.07); },
+  levelUp:   () => [784, 988, 1175, 1568].forEach((f, i) => { tone(f, i * 0.09, 0.32, { type: 'triangle', vol: 0.16 }); bell(f * 2, i * 0.09, 0.05); }),
+  bannerPop: () => { tone(420, 0, 0.12, { vol: 0.25, to: 1300 }); noise(0, 0.08, { vol: 0.1, freq: 4000 }); },
+  gameOver:  () => [784, 659, 523].forEach((f, i) => tone(f, i * 0.18, 0.45, { type: 'triangle', vol: 0.18 }))
+};
+function sfx(name) {
+  if (sfxOff || !actx) return;
+  const file = SND.effects && SND.effects[name];
+  if (file) { const a = new Audio(SND.dir + file + '?v=' + BUILD); a.volume = SND.effectsVolume ?? 0.6; a.play().catch(() => {}); }
+  else if (SYNTH[name]) SYNTH[name]();
+}
+function setMusic(off, init) {
+  musicOff = off; try { localStorage.setItem('chimney-drop-music-off', off ? '1' : '0'); } catch {}
+  if (!init && music) { if (off) music.pause(); else audioStart(); }
+  $('musicBtn').classList.toggle('off', off); $('musicBtnStart').classList.toggle('off', off);
+  $('musicBtnStart').textContent = off ? '🎵 Music off' : '🎵 Music on';
+}
+function setSfx(off, init) {
+  sfxOff = off; try { localStorage.setItem('chimney-drop-sfx-off', off ? '1' : '0'); } catch {}
+  if (!init && !off) audioStart();
+  $('sfxBtn').classList.toggle('off', off); $('sfxBtn').textContent = off ? '🔇' : '🔊';
+  $('sfxBtnStart').classList.toggle('off', off); $('sfxBtnStart').textContent = off ? '🔇 Sounds off' : '🔊 Sounds on';
+}
+setMusic(musicOff, true); setSfx(sfxOff, true);   // just set the button labels; sound starts on Start
+document.addEventListener('visibilitychange', () => { if (!music) return; if (document.hidden) music.pause(); else if (!musicOff && actx) music.play().catch(() => {}); });
+
+// Rudolph's nose: a pulsing red glow on the lead reindeer (santa.build.noseGlow in sprites.js).
+// points = where the nose is in each frame of the reindeer strip, in that picture's pixels.
+function drawNoseGlow(sy, sh, alpha) {
+  const ng = S.build && S.build.noseGlow, img = IMG[S.file];
+  if (!ng || !ng.points || !img || !img.sleighW) return;
+  const f = Math.floor(time * (S.fps || 10)) % img.frames, p = ng.points[f % ng.points.length];
+  const k = sh / img.naturalHeight, x = santaLeft() + (img.sleighW + p[0]) * k, y = sy - sh + ((S.build.reindeerY || 0) + p[1]) * k;
+  const r = (ng.size || 8) * k * (1 + 0.25 * Math.sin(time * (ng.pulse || 6))), c = ng.color || '255, 40, 40';
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
+  g.addColorStop(0, `rgba(${c}, 1)`); g.addColorStop(0.35, `rgba(${c}, 0.6)`); g.addColorStop(1, `rgba(${c}, 0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgb(${c})`;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; ctx.beginPath(); ctx.arc(x - r * 0.15, y - r * 0.15, r * 0.14, 0, 7); ctx.fill();   // shine
+  ctx.restore();
 }
 
 // ------------------------------------------------------------
@@ -319,6 +435,7 @@ const testStartLevel = () => +($('testLevel')?.value || 1);
 let levelBase = 0;   // levels skipped by the Start level setting, so level-ups still need levelUpEvery gifts each
 function startGame() {
   state = 'play'; time = 0; score = 0; giftsLeft = testInfinite() ? Infinity : START_GIFTS; streak = 0; delivered = 0; cooldown = 0; endTimer = -1;
+  audioStart(); sfx('start');
   level = testStartLevel(); levelBase = level - 1; speed = levelCfg().speed; breakT = 0;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so arrow keys move Santa, not the dropdown
   avoidT = 2.5 + rand(...levelCfg().avoidEvery);   // a little grace before the first obstacle
@@ -328,7 +445,7 @@ function startGame() {
   $('overlay').classList.add('hidden'); $('hud').hidden = false; updateHud(); measureHud(); updateControls();
 }
 function endGame() {
-  state = 'over';
+  state = 'over'; sfx('gameOver');
   let best = 0; try { best = +localStorage.getItem('chimney-drop-best') || 0; if (score > best) localStorage.setItem('chimney-drop-best', score); } catch {}
   $('subTitle').textContent = score > best && best > 0 ? 'New best!' : 'Sleigh empty';
   $('finalScore').textContent = score; $('finalScore').hidden = false;
@@ -345,6 +462,7 @@ function dropGift() {
   if (state !== 'play' || giftsLeft <= 0 || cooldown > 0) return;
   giftsLeft--; cooldown = 0.22; updateHud();
   gifts.push({ spec: pick(CFG.gifts), x: santa.x, y: santaDrawY() + 10, vy: 60, rot: 0, vr: rand(-4, 4) });
+  sfx('drop');
 }
 
 // ------------------------------------------------------------
@@ -361,12 +479,17 @@ const santaDrawY = () => santa.y + Math.sin(time * 2.5) * 5;   // gentle bob
 // between the score boxes (above Santa, smaller) and Santa starts slightly lower to make room.
 const isNarrow = () => W - (CFG.skyLogo.right || 40) - spriteW(CFG.skyLogo) < SLEIGH_X - santaW() * (S.dropX ?? 0.234) + santaW() + 20;
 const startY = () => SLEIGH_Y + (isNarrow() ? (CFG.skyLogo.narrowSleighDrop ?? 20) : 0) - (S.h - santaH()) * 0.3;
-// Keep Santa on screen: below the score boxes, above the chimneys (top / bottom in sprites.js).
+// Lowest Santa's picture may reach: S.bottom, but never into the tallest house or its chimney (bob included).
+function santaFloor() {
+  const tops = CFG.houses.map(h => GROUND - h.h + Math.min(0, h.h * h.chimneyY - CFG.chimney.h));
+  return Math.min(S.bottom ?? 480, Math.min(...tops) - 6);
+}
+// Keep Santa on screen: below the score boxes, above the tallest house (top / bottom in sprites.js).
 function clampSanta() {
   const w = santaW(), h = santaH(), dx = S.dropX ?? 0.234;
   const minX = w * dx + 6, maxX = W - w * (1 - dx) - 6;
   santa.x = maxX < minX ? W / 2 - w / 2 + w * dx : Math.max(minX, Math.min(maxX, santa.x));
-  const minY = Math.max(S.top ?? 70, hudGap().bottom + 4) + h, maxY = Math.max(minY, S.bottom ?? 400);
+  const minY = Math.max(S.top ?? 70, hudGap().bottom + 4) + h, maxY = Math.max(minY, santaFloor());
   santa.y = Math.max(minY, Math.min(maxY, santa.y));
 }
 // Hit box: the middle part of the picture, so near-misses don't count.
@@ -391,7 +514,7 @@ function burst(x, y, color, n = 18) { for (let i = 0; i < n; i++) { const a = Ma
 // ------------------------------------------------------------
 function flightBand() {   // the heights Santa can reach: obstacles fly inside this band
   const h = santaH(), top = Math.max(S.top ?? 70, hudGap().bottom + 4);
-  return { top: top + 10, bottom: (S.bottom ?? 400) - 10, h };
+  return { top: top + 10, bottom: santaFloor() - h * 0.9, h };   // leaves room for Santa to duck under the lowest one
 }
 function queueObstacle() {
   const type = pick(OB.types), band = flightBand(), oh = type.h;
@@ -415,7 +538,7 @@ function hitSanta(o) {
   giftsLeft -= lost; score = Math.max(0, score - (OB.hitScore ?? 0)); streak = 0;
   santa.safeT = OB.safeTime ?? 1.5;
   pop(santa.x + santaW() * 0.3, santaDrawY() - santaH() - 10, lost ? 'Ouch! -' + lost + ' gift' : 'Ouch!', PALETTE.ui.bad, 26);
-  burst(o.x, o.y, PALETTE.ui.bad, 14);
+  burst(o.x, o.y, PALETTE.ui.bad, 14); sfx('hit');
   updateHud();
 }
 
@@ -427,7 +550,7 @@ function hitSanta(o) {
 // ------------------------------------------------------------
 const HOUSE_FADE = 0.4;   // seconds for a house to fade away at a level-up
 function levelUp() {
-  level++;
+  level++; sfx('levelUp');
   breakT = CFG.levelBreak ?? 1.5;
   warnings = [];                                  // cancel obstacles that were about to arrive
   // Obstacles already flying fade away with a puff of sparkles (they can't hit Santa while fading)
@@ -440,11 +563,24 @@ function levelUp() {
   banner = { n: level, t: 0, popT: -1 };
   updateHud();
 }
+// Lay out the banner pieces for level n: [{ spec, x }] in picture pixels, plus the total width. null if a picture is missing.
+function bannerLayout(n) {
+  const specs = [...[...LB.word].map(bannerLetter), ...[...String(n)].map(bannerDigit), bannerSpec(LB.bang)];
+  if (!specs.every(ready)) return null;
+  const ph = IMG[specs[0].file].naturalHeight, pieces = [];
+  let x = 0;
+  specs.forEach((spec, i) => {
+    if (i > 0) x -= LB.overlap ?? 35;
+    if (i === LB.word.length) x += LB.space ?? 36;   // gap between the word and the number
+    pieces.push({ spec, x }); x += IMG[spec.file].naturalWidth * ph / IMG[spec.file].naturalHeight;
+  });
+  return { pieces, w: x, ph };
+}
 function bannerBox() {
-  const spec = bannerSpecs[banner.n], ratio = spec && ready(spec) ? spriteW(spec) / LB.h : 5;
+  const lay = bannerLayout(banner.n), ratio = lay ? lay.w / lay.ph : 5;
   const h = Math.min(LB.h, W * 0.85 / ratio), w = h * ratio;   // shrinks to fit narrow (phone) screens
   const cy = H * 0.34;
-  return { cx: W / 2, cy, w, h, l: W / 2 - w * 0.45, r: W / 2 + w * 0.45, t: cy - h * 0.5, b: cy + h * 0.5 };
+  return { cx: W / 2, cy, w, h, lay, l: W / 2 - w * 0.45, r: W / 2 + w * 0.45, t: cy - h * 0.5, b: cy + h * 0.5 };
 }
 
 // ------------------------------------------------------------
@@ -515,7 +651,8 @@ function update(dt, realDt) {
     for (const hs of houses) {
       if (hs.fade != null) continue;   // fading away after a level-up
       const c = chimneyOf(hs);
-      if (prevY < c.top && g.y >= c.top && Math.abs(g.x - c.cx) < c.cw / 2 + 4) { result = { type: 'hit', hs, c }; break; }
+      // prevY < c.base: a gift dropped while Santa skims lower than a tall chimney's top still counts if it starts inside it
+      if (prevY < c.base && g.y >= c.top && Math.abs(g.x - c.cx) < c.cw / 2 + 4) { result = { type: 'hit', hs, c }; break; }
       if (Math.abs(g.x - hs.x) < hs.w / 2 - 6 && g.y >= c.roof && !(Math.abs(g.x - c.cx) < c.cw / 2 && g.y < c.base)) { result = { type: 'roof' }; break; }
     }
     if (!result && g.y >= GROUND) result = { type: 'ground' };
@@ -523,19 +660,19 @@ function update(dt, realDt) {
     gifts.splice(i, 1);
     if (result.type === 'hit') {
       const { hs, c } = result;
-      if (hs.naughty) { score = Math.max(0, score - 10); streak = 0; pop(c.cx, c.top - 30, 'Naughty list! -10', PALETTE.ui.bad); burst(c.cx, c.top, PALETTE.ui.bad); }
+      if (hs.naughty) { score = Math.max(0, score - 10); streak = 0; pop(c.cx, c.top - 30, 'Naughty list! -10', PALETTE.ui.bad); sfx('naughty'); burst(c.cx, c.top, PALETTE.ui.bad); }
       else {
         const perfect = Math.abs(g.x - c.cx) < c.cw * 0.18;
         streak++; delivered++;
         const pts = 10 + (perfect ? 5 : 0) + (streak - 1) * 5;
         score += pts; hs.done = true;
-        pop(c.cx, c.top - 30, (perfect ? 'Perfect! ' : '') + '+' + pts, PALETTE.ui.good);
+        pop(c.cx, c.top - 30, (perfect ? 'Perfect! ' : '') + '+' + pts, PALETTE.ui.good); sfx(perfect ? 'perfect' : 'chimney');
         burst(c.cx, c.top, PALETTE.ui.accent);
         for (let k = 0; k < 6; k++) puffs.push({ x: c.cx + rand(-10, 10), y: c.top, r: rand(10, 18), life: 1, vx: rand(-20, 20) });
-        if (streak % 3 === 0) { giftsLeft++; pop(c.cx, c.top - 64, '+1 gift!', PALETTE.ui.accent, 22); }
+        if (streak % 3 === 0) { giftsLeft++; pop(c.cx, c.top - 64, '+1 gift!', PALETTE.ui.accent, 22); sfx('bonus'); }
         if (state === 'play' && delivered >= (level - levelBase) * (CFG.levelUpEvery ?? 5)) levelUp();
       }
-    } else { streak = 0; pop(g.x, Math.min(g.y, GROUND) - 20, 'Miss', PALETTE.ui.text, 20); }
+    } else { streak = 0; pop(g.x, Math.min(g.y, GROUND) - 20, 'Miss', PALETTE.ui.text, 20); sfx('miss'); }
     updateHud();
   }
 
@@ -559,7 +696,7 @@ function update(dt, realDt) {
     else if (banner.t > (LB.show ?? 1.5)) banner = null;
     // Pops only when the middle of Santa flies into it, so just grazing the edge doesn't count
     else if (sb && banner.t > (LB.fadeIn ?? 0.15) && overlap({ l: (sb.l + sb.r) / 2, r: (sb.l + sb.r) / 2, t: (sb.t + sb.b) / 2, b: (sb.t + sb.b) / 2 }, bannerBox())) {
-      banner.popT = 0; const bb = bannerBox();
+      banner.popT = 0; const bb = bannerBox(); sfx('bannerPop');
       burst(bb.cx, bb.cy, PALETTE.ui.accent, 30); burst(bb.cx, bb.cy, '#ffffff', 16);
     }
   }
@@ -597,13 +734,35 @@ function drawText(text, x, y, size, color, alpha = 1) {
 }
 function drawBanner() {
   if (!banner) return;
-  const fadeIn = LB.fadeIn ?? 0.15, show = LB.show ?? 1.5, bb = bannerBox();
-  let alpha = Math.min(1, banner.t / fadeIn), scale = 0.7 + 0.3 * Math.min(1, banner.t / fadeIn);
+  const show = LB.show ?? 2.2, bb = bannerBox(), lay = bb.lay;
+  let alpha = 1, scale = 1;
   if (banner.popT >= 0) { alpha = 1 - banner.popT / 0.25; scale = 1 + banner.popT * 2; }
   else if (banner.t > show - 0.3) alpha = Math.max(0, (show - banner.t) / 0.3);
-  const spec = bannerSpecs[banner.n];
-  if (spec && ready(spec)) drawSprite(spec, bb.cx, bb.cy + bb.h * scale / 2, { h: bb.h * scale, alpha });
-  else drawText('LEVEL ' + banner.n + '!', bb.cx, bb.cy, bb.h * 0.65 * scale, PALETTE.ui.accent, alpha);
+  if (!lay) { drawText(LB.word + ' ' + banner.n + '!', bb.cx, bb.cy, bb.h * 0.65 * scale, PALETTE.ui.accent, alpha * Math.min(1, banner.t / 0.15)); return; }
+  const k = bb.h / lay.ph, stagger = LB.stagger ?? 0.07, drop = LB.drop ?? 0.4;
+  const backOut = p => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;   // overshoots past 1, then settles: the bounce
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(bb.cx, bb.cy); ctx.scale(scale, scale);
+  lay.pieces.forEach(({ spec, x }, i) => {
+    const t = banner.t - i * stagger;
+    if (t <= 0) return;
+    const p = Math.min(1, t / drop), img = IMG[spec.file], w = img.naturalWidth * k * lay.ph / img.naturalHeight;
+    const y = -(1 - backOut(p)) * bb.h * 1.1, sq = p < 1 ? 1 + 0.12 * Math.sin(p * Math.PI) : 1;   // falls in, dips, settles
+    ctx.globalAlpha = alpha * Math.min(1, t / 0.08);
+    ctx.shadowColor = 'rgba(0, 0, 20, 0.5)'; ctx.shadowBlur = 8 * k * uiScale; ctx.shadowOffsetX = 5 * k * uiScale; ctx.shadowOffsetY = 7 * k * uiScale;
+    ctx.drawImage(img, -bb.w / 2 + x * k + w * (1 - sq) / 2, -bb.h / 2 + y, w * sq, bb.h / sq);
+  });
+  ctx.shadowColor = 'transparent';
+  // Sparkles twinkle at the corners once every piece has landed
+  const sp = LB.sparkle && bannerSpecs[LB.sparkle], landed = banner.t - (lay.pieces.length - 1) * stagger - drop;
+  if (sp && ready(sp) && landed > 0) {
+    const img = IMG[sp.file], pop = Math.min(1, landed / 0.2), l = -bb.w / 2, r = bb.w / 2;
+    [[l - bb.h * 0.15, -0.3, 0.17, 0], [l + bb.h * 0.15, 0.32, 0.1, 1.7], [r + bb.h * 0.1, -0.3, 0.17, 3.1], [r - bb.h * 0.2, 0.34, 0.1, 4.4]]
+      .forEach(([sx, sy, size, ph]) => {
+        const s = bb.h * size * pop * (0.8 + 0.2 * Math.sin(time * 7 + ph)), sw = s * img.naturalWidth / img.naturalHeight;
+        ctx.globalAlpha = alpha; ctx.drawImage(img, sx - sw / 2, sy * bb.h - s / 2, sw, s);
+      });
+  }
+  ctx.restore();
 }
 function draw() {
   ctx.setTransform(uiScale, 0, 0, uiScale, 0, 0);
@@ -657,6 +816,7 @@ function draw() {
   if (state === 'play' && giftsLeft > 0) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.moveTo(santa.x, sy + 10); ctx.lineTo(santa.x, GROUND); ctx.stroke(); ctx.setLineDash([]); }
   const blink = santa.safeT > 0 && Math.floor(santa.safeT * 10) % 2 === 0 ? 0.3 : 1;
   drawSprite(S, santaLeft() + santaW() / 2, sy, { h: sh, frame: time * (S.fps || 10), alpha: blink });
+  drawNoseGlow(sy, sh, blink);
 
   // Obstacles, and the flashing warnings at the right edge before they arrive
   for (const o of obstacles) drawSprite(o.type, o.x, o.y + o.type.h / 2, { frame: o.t * (o.type.fps || 8), rot: o.rot, alpha: o.fade != null ? Math.max(0, o.fade / HOUSE_FADE) : 1 });
@@ -698,6 +858,8 @@ canvas.addEventListener('pointerdown', e => { e.preventDefault(); dropGift(); })
 window.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, select')) return;   // let the testing box's checkbox and dropdown use the keys
   if (KEY_DIR[e.code]) { e.preventDefault(); if (state === 'play') keys.add(e.code); return; }
+  if (e.code === 'KeyM') { setMusic(!musicOff); return; }   // M = music on/off
+  if (e.code === 'KeyN') { setSfx(!sfxOff); return; }       // N = sound effects on/off
   if (e.code === 'Space') { e.preventDefault(); if (state === 'play') dropGift(); else if (state === 'start') startGame(); }
   else if (e.code === 'Enter' && state !== 'play') { e.preventDefault(); startGame(); }
 });
@@ -723,7 +885,7 @@ function setupControl(el, spec) {
 }
 $('levelEvery').textContent = CFG.levelUpEvery ?? 5;
 if ($('buildTag')) $('buildTag').textContent = BUILD;
-if ($('testLevel')) for (let n = 1; n <= Math.max(CFG.levels.length, LB.upTo ?? 10); n++) $('testLevel').add(new Option('Level ' + n, n));
+if ($('testLevel')) for (let n = 1; n <= Math.max(CFG.levels.length, 20); n++) $('testLevel').add(new Option('Level ' + n, n));
 // Joystick: a base picture with a knob picture on top that follows your thumb
 const ST = Object.assign({ base: 'joystick-base.png', knob: 'joystick-knob.png', size: 150, knobSize: 66, reach: 0.32, deadZone: 0.12, floating: true }, C.stick);
 $('stick').style.width = $('stick').style.height = ST.size + 'px';
@@ -778,6 +940,8 @@ dropBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropaga
 [zone, dropBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
 
 $('startBtn').addEventListener('click', startGame);
+for (const id of ['musicBtn', 'musicBtnStart']) $(id).addEventListener('click', e => { e.stopPropagation(); setMusic(!musicOff); e.currentTarget.blur(); });
+for (const id of ['sfxBtn', 'sfxBtnStart']) $(id).addEventListener('click', e => { e.stopPropagation(); setSfx(!sfxOff); e.currentTarget.blur(); });
 $('enterBtn').addEventListener('click', () => { $('entryNote').hidden = false; });
 </script>
 </body>
