@@ -28,7 +28,10 @@
     position: fixed; z-index: 15; display: block; touch-action: none; -webkit-user-drag: none; user-select: none;
     -webkit-tap-highlight-color: transparent; transition: transform .08s;
   }
-  #stick { left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  /* Joystick touch area: the whole bottom-left corner. Touch anywhere in it and the stick jumps under
+     your thumb (floating), like a real thumbstick always starting from the centre. */
+  #stickZone { left: 0; bottom: 0; width: min(48vw, 360px); height: min(62vh, 360px); }
+  #stick { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); pointer-events: none; }
   #stick img { position: absolute; display: block; pointer-events: none; -webkit-user-drag: none; }
   #stickBase { inset: 0; width: 100%; height: 100%; opacity: .92; }
   #stickKnob { left: 50%; top: 50%; transition: transform .12s ease-out; }
@@ -49,6 +52,12 @@
   #howTo p { margin: 0; font-size: 17px; line-height: 1.35; }
   #howTo .howto-key { font-size: 24px; font-weight: 800; opacity: 1; line-height: 1.2; }
   @media (max-height: 520px) {
+    /* Smaller score boxes on short screens, so Santa has more room to fly up and down */
+    #hud { padding: 6px 10px; }
+    .hud-box { padding: 3px 10px; border-radius: 10px; }
+    .hud-label { font-size: 8px; letter-spacing: 1.5px; }
+    .hud-value { font-size: 18px; }
+    .hud-level { font-size: 8px; }
     #overlay { gap: 6px; padding: 12px; }
     #overlay h1 { font-size: 40px; }
     #howTo p { font-size: 14px; } #howTo .howto-key { font-size: 19px; }
@@ -96,14 +105,14 @@
   <div class="hud-box"><div class="hud-label">Gifts left</div><div class="hud-value" id="giftsVal">0</div></div>
 </div>
 
-<div id="stick" class="ctl" hidden><img id="stickBase" alt="" draggable="false"><img id="stickKnob" alt="" draggable="false"></div>
+<div id="stickZone" class="ctl" hidden><div id="stick"><img id="stickBase" alt="" draggable="false"><img id="stickKnob" alt="" draggable="false"></div></div>
 <img id="dropBtn" class="ctl" alt="Drop" draggable="false" hidden>
 
 <div id="overlay">
   <div id="fpoBanner">FPO - Testing Only</div>
   <!-- TESTING ONLY: delete this whole div for the full game. Nothing else needs to change. -->
   <div id="testBox">
-    <span class="test-title">Testing only</span>
+    <span class="test-title">Testing only · Build <span id="buildTag"></span></span>
     <label><input type="checkbox" id="testInfinite"> Infinite gifts</label>
     <label>Start level <select id="testLevel"></select></label>
   </div>
@@ -125,13 +134,16 @@
 
 <canvas id="gameCanvas"></canvas>
 
-<script src="data/palette.js"></script>
-<script src="data/sprites.js"></script>
+<!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
+     Change the number (and BUILD below) each time you publish. -->
+<script src="data/palette.js?v=3.3"></script>
+<script src="data/sprites.js?v=3.3"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
+const BUILD = '3.3';   // shown in the Testing only box; match the ?v= numbers on the two script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -314,7 +326,8 @@ function dropGift() {
 // which sits dropX of the way across the picture.
 // ------------------------------------------------------------
 const S = CFG.santa;
-const santaH = () => S.h * (W < (S.smallBelow ?? 600) ? (S.smallScale ?? 0.72) : 1);
+const santaH = () => S.h * (W < (S.smallBelow ?? 600) ? (S.smallScale ?? 0.72)
+  : window.innerHeight < (S.shortBelow ?? 500) ? (S.shortScale ?? 0.8) : 1);   // phones on their side: short screen
 const santaW = () => spriteW(S, santaH());
 const santaLeft = () => santa.x - santaW() * (S.dropX ?? 0.234);
 const santaDrawY = () => santa.y + Math.sin(time * 2.5) * 5;   // gentle bob
@@ -415,6 +428,7 @@ const keys = new Set(), pad = { x: 0, y: 0, id: null };
 function clearInput() {
   keys.clear(); pad.x = 0; pad.y = 0; pad.id = null; $('dropBtn').classList.remove('pressed');
   $('stickKnob').style.transform = ''; $('stick').classList.remove('active');
+  $('stick').style.left = $('stick').style.top = $('stick').style.bottom = '';
 }
 const KEY_DIR = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 // Keys give one of 8 directions; the joystick gives any direction at any strength. Both add up,
@@ -673,7 +687,7 @@ window.addEventListener('touchstart', () => { if (!touchSeen) { touchSeen = true
 function updateControls() {
   const want = C.show === 'always' || forceControls || (C.show !== 'never' && touchSeen);
   const on = want && state === 'play';
-  $('stick').hidden = !on; $('dropBtn').hidden = !on;
+  $('stickZone').hidden = !on; $('dropBtn').hidden = !on;
   $('controlsHelp').textContent = want ? 'Move with the joystick · Tap DROP to drop' : 'Move: arrow keys or WASD · Drop: Space';
 }
 function setupControl(el, spec) {
@@ -682,9 +696,10 @@ function setupControl(el, spec) {
   el.src = CFG.dir + spec.file;
 }
 $('levelEvery').textContent = CFG.levelUpEvery ?? 5;
+if ($('buildTag')) $('buildTag').textContent = BUILD;
 if ($('testLevel')) for (let n = 1; n <= Math.max(CFG.levels.length, LB.upTo ?? 10); n++) $('testLevel').add(new Option('Level ' + n, n));
 // Joystick: a base picture with a knob picture on top that follows your thumb
-const ST = C.stick;
+const ST = Object.assign({ base: 'joystick-base.png', knob: 'joystick-knob.png', size: 150, knobSize: 66, reach: 0.32, deadZone: 0.12, floating: true }, C.stick);
 $('stick').style.width = $('stick').style.height = ST.size + 'px';
 setupControl($('stickBase'), { file: ST.base, size: ST.size });
 setupControl($('stickKnob'), { file: ST.knob, size: ST.knobSize });
@@ -692,34 +707,49 @@ $('stickKnob').style.margin = (-ST.knobSize / 2) + 'px 0 0 ' + (-ST.knobSize / 2
 setupControl($('dropBtn'), C.drop);
 updateControls();
 
-// Joystick: works in any direction (all 360 degrees). The further the knob is pushed from the centre,
-// the faster Santa goes: full speed at the edge of the knob's reach. A small dead zone in the
-// middle stops tiny thumb wobbles from moving him. Your thumb can slide off the picture and keep steering.
-const stick = $('stick'), knob = $('stickKnob');
+// Joystick: works like a controller thumbstick, in any direction (all 360 degrees).
+// - Floating (ST.floating): touch anywhere in the bottom-left area and the stick centres under your
+//   thumb, so you always start from neutral. Then slide to steer.
+// - The further the knob is from the centre, the faster Santa goes: full speed at the edge of its reach.
+// - A small dead zone in the middle stops tiny thumb wobbles from moving him.
+// - Your thumb can slide outside the area and keep steering, until you lift it.
+const zone = $('stickZone'), stick = $('stick'), knob = $('stickKnob');
+const origin = { x: 0, y: 0 };
 function stickFrom(e) {
-  const r = stick.getBoundingClientRect(), reach = r.width * (ST.reach ?? 0.32);
-  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const reach = ST.size * ST.reach;
+  let dx = e.clientX - origin.x, dy = e.clientY - origin.y;
   const len = Math.hypot(dx, dy);
   if (len > reach) { dx *= reach / len; dy *= reach / len; }
   knob.style.transform = `translate(${dx}px, ${dy}px)`;
-  const m = Math.min(1, len / reach), dead = ST.deadZone ?? 0.12;
-  const power = m <= dead ? 0 : (m - dead) / (1 - dead);
-  pad.x = len ? dx / Math.min(len, reach) * power : 0;
-  pad.y = len ? dy / Math.min(len, reach) * power : 0;
+  const m = Math.min(1, len / reach), power = m <= ST.deadZone ? 0 : (m - ST.deadZone) / (1 - ST.deadZone);
+  const k = len ? power / Math.min(len, reach) : 0;
+  pad.x = dx * k; pad.y = dy * k;
 }
-function stickRelease() { pad.id = null; pad.x = 0; pad.y = 0; knob.style.transform = ''; stick.classList.remove('active'); }
-stick.addEventListener('pointerdown', e => {
+function stickRelease() {
+  pad.id = null; pad.x = 0; pad.y = 0; knob.style.transform = ''; stick.classList.remove('active');
+  stick.style.left = stick.style.top = stick.style.bottom = '';   // back to its resting spot
+}
+zone.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  pad.id = e.pointerId; stick.classList.add('active'); try { stick.setPointerCapture(e.pointerId); } catch {}
+  if (pad.id != null) return;                       // already steering with another finger
+  pad.id = e.pointerId; stick.classList.add('active'); try { zone.setPointerCapture(e.pointerId); } catch {}
+  if (ST.floating) {
+    const zr = zone.getBoundingClientRect();
+    origin.x = e.clientX; origin.y = e.clientY;
+    stick.style.left = (origin.x - zr.left - ST.size / 2) + 'px';
+    stick.style.top = (origin.y - zr.top - ST.size / 2) + 'px'; stick.style.bottom = 'auto';
+  } else {
+    const r = stick.getBoundingClientRect(); origin.x = r.left + r.width / 2; origin.y = r.top + r.height / 2;
+  }
   stickFrom(e);
 });
-stick.addEventListener('pointermove', e => { if (e.pointerId === pad.id) { e.preventDefault(); stickFrom(e); } });
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => stick.addEventListener(t, e => { if (e.pointerId === pad.id) stickRelease(); }));
+zone.addEventListener('pointermove', e => { if (e.pointerId === pad.id) { e.preventDefault(); stickFrom(e); } });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => zone.addEventListener(t, e => { if (e.pointerId === pad.id) stickRelease(); }));
 
 const dropBtn = $('dropBtn');
 dropBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dropBtn.classList.add('pressed'); dropGift(); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => dropBtn.addEventListener(t, () => dropBtn.classList.remove('pressed')));
-[stick, dropBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
+[zone, dropBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
 
 $('startBtn').addEventListener('click', startGame);
 $('enterBtn').addEventListener('click', () => { $('entryNote').hidden = false; });

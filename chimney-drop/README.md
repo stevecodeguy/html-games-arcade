@@ -2,7 +2,7 @@
 
 Open `chimney-drop.html` in a browser.
 
-- **Move Santa:** arrow keys or WASD. On phones, the joystick in the bottom left (any direction; push further to go faster).
+- **Move Santa:** arrow keys or WASD. On phones, a thumbstick: touch anywhere in the bottom-left corner and slide in any direction (push further to go faster).
 - **Drop a gift:** Space. On phones, the DROP button in the bottom right (tapping the sky also drops).
 - To see the phone controls on a computer, add `?controls=1` to the page address, or set `controls.show: 'always'` in `data/sprites.js`.
 
@@ -75,3 +75,7 @@ A red dashed box under the "FPO - Testing Only" stamp:
 - **Start level**: start the game at any level from 1 to 10. Each level-up after that still needs 5 landed gifts.
 
 To remove it for the full game, delete the `<div id="testBox">` block in `chimney-drop.html`. It sits on top of the page (not in the layout), so nothing else moves, and the code falls back to a normal game when the box is gone.
+
+## Publishing
+
+GitHub Pages lets phones keep a saved copy of each file for up to 10 minutes. Each time you publish, raise the build number in `chimney-drop.html` (`BUILD`, plus the two `?v=` numbers on the script tags). Phones then fetch the matching settings files, and the Testing only box shows which build you are running.

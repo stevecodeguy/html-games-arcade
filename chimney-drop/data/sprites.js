@@ -52,8 +52,10 @@ window.SPRITES_CONFIG = {
   //          bottom 400 keeps the sleigh just above the tallest chimney.
   // smallBelow / smallScale = on screens narrower than smallBelow (phones held upright),
   //          Santa is drawn at smallScale size so there is room to move.
+  // shortBelow / shortScale = on screens shorter than shortBelow screen pixels (phones on their side),
+  //          Santa is drawn at shortScale size so he has room to fly up and down.
   santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 400,
-           smallBelow: 600, smallScale: 0.72 },
+           smallBelow: 600, smallScale: 0.72, shortBelow: 500, shortScale: 0.8 },
 
   // ---------------- Things to avoid ----------------
   // They fly in from the right. A flashing warning shows at the right edge for warnTime seconds first.
@@ -82,9 +84,11 @@ window.SPRITES_CONFIG = {
   //   base / knob = the two pictures. knobSize = how wide the knob is drawn.
   //   reach = how far the knob can travel from the centre, as a share of the base's width (0.32 = 32%).
   //   deadZone = share of that reach in the middle that does nothing, so a resting thumb doesn't drift.
+  //   floating: true = touch anywhere in the bottom-left corner and the stick centres under your thumb
+  //             (like a real thumbstick, you always start from neutral). false = the stick stays put.
   controls: {
     show: 'touch',
-    stick: { base: 'joystick-base.png', knob: 'joystick-knob.png', size: 150, knobSize: 66, reach: 0.32, deadZone: 0.12 },
+    stick: { base: 'joystick-base.png', knob: 'joystick-knob.png', size: 150, knobSize: 66, reach: 0.32, deadZone: 0.12, floating: true },
     drop: { file: 'drop-button.png', size: 120 }
   },
 
