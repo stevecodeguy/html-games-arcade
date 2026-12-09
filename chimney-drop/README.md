@@ -2,7 +2,7 @@
 
 Open `chimney-drop.html` in a browser.
 
-- **Move Santa:** arrow keys or WASD. On phones, the pad in the bottom left.
+- **Move Santa:** arrow keys or WASD. On phones, the joystick in the bottom left (any direction; push further to go faster).
 - **Drop a gift:** Space. On phones, the DROP button in the bottom right (tapping the sky also drops).
 - To see the phone controls on a computer, add `?controls=1` to the page address, or set `controls.show: 'always'` in `data/sprites.js`.
 
@@ -19,7 +19,7 @@ Any PNG size works. `h` in `data/sprites.js` sets how tall it's drawn (the scree
 | `santa-6f.png` | Santa, sleigh and reindeer together, animated | FPO (placeholder). 6 frames side by side, each 320 × 164. Any frame count works: name it `santa-4f.png` etc. and update `sprites.js`. Set `dropX` so gifts fall from the sleigh |
 | `owl-4f.png`, `plane-3f.png`, `balloon-3f.png`, `ufo-4f.png` | Things to avoid, animated | FPO. Fly in from the right. Add more under `obstacles.types` in `sprites.js` |
 | `incoming.png` | Warning that flashes at the right edge just before an obstacle arrives | FPO |
-| `dpad.png` | On-screen pad (phones, bottom left) | FPO. Shown square, at `controls.dpad.size` screen pixels |
+| `joystick-base.png`, `joystick-knob.png` | On-screen joystick (phones, bottom left). Steers in any direction; push further to go faster | FPO. Sizes under `controls.stick`. `dpad.png` is the old 4-way pad, no longer used |
 | `drop-button.png` | On-screen DROP button (phones, bottom right) | FPO. Shown square, at `controls.drop.size` |
 | `level-2.png` … `level-10.png` | "LEVEL 2!" pictures | FPO. Above level 10 the words are drawn as text. Raise `levelBanner.upTo` if you add more |
 | `sleigh.png`, `reindeer.png` | Old still Santa and reindeer | No longer used. Kept for reference |

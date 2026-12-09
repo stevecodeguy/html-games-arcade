@@ -28,7 +28,11 @@
     position: fixed; z-index: 15; display: block; touch-action: none; -webkit-user-drag: none; user-select: none;
     -webkit-tap-highlight-color: transparent; transition: transform .08s;
   }
-  #dpad { left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); opacity: .92; }
+  #stick { left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  #stick img { position: absolute; display: block; pointer-events: none; -webkit-user-drag: none; }
+  #stickBase { inset: 0; width: 100%; height: 100%; opacity: .92; }
+  #stickKnob { left: 50%; top: 50%; transition: transform .12s ease-out; }
+  #stick.active #stickKnob { transition: none; }
   #dropBtn { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); }
   #dropBtn.pressed { transform: scale(.9); }
   .ctl.missing { border: 3px dashed var(--bad); border-radius: 50%; background: rgba(255,255,255,.15); }
@@ -92,7 +96,7 @@
   <div class="hud-box"><div class="hud-label">Gifts left</div><div class="hud-value" id="giftsVal">0</div></div>
 </div>
 
-<img id="dpad" class="ctl" alt="" draggable="false" hidden>
+<div id="stick" class="ctl" hidden><img id="stickBase" alt="" draggable="false"><img id="stickKnob" alt="" draggable="false"></div>
 <img id="dropBtn" class="ctl" alt="Drop" draggable="false" hidden>
 
 <div id="overlay">
@@ -140,12 +144,14 @@ const $ = id => document.getElementById(id);
 const REF_H = 800, SLEIGH_X = 150, SLEIGH_Y = 195;
 const START_GIFTS = CFG.startGifts ?? 15;
 let W, H, GROUND, uiScale = 1, dpr = 1;
+let afterResize = null;   // set further down: re-spreads clouds, trees and snow when the screen size changes
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = window.innerWidth * dpr; canvas.height = window.innerHeight * dpr;
   canvas.style.width = window.innerWidth + 'px'; canvas.style.height = window.innerHeight + 'px';
   uiScale = canvas.height / REF_H; H = REF_H; W = canvas.width / uiScale; GROUND = H - 70;
   if (typeof measureHud === 'function') measureHud();
+  if (afterResize) afterResize();
 }
 resize();
 window.addEventListener('resize', resize);
@@ -249,11 +255,25 @@ function resetWorld() {
   let x = SLEIGH_X + 360;
   while (x < W + 600) { const h = makeHouse(x); houses.push(h); x += h.w + rand(60, 160); }
   stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.6, r: rand(.6, 1.8), t: Math.random() * 7 }));
-  clouds = Array.from({ length: 5 }, () => ({ x: Math.random() * W * 1.5, y: rand(60, 320), s: rand(.7, 1.3) }));
-  trees = Array.from({ length: 14 }, (_, i) => ({ x: i * 140 + rand(0, 80), spec: pick(CFG.trees), s: rand(.6, 1) }));
-  flakes = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: rand(1, 3), v: rand(30, 80), d: Math.random() * 7 }));
+  makeScenery();
+}
+// Clouds, trees and snowflakes: how many, and how far apart, follows the screen width, so a wide
+// screen (a phone on its side is ~1,700 game pixels wide) gets sky filled edge to edge. Each list wraps
+// round in a loop (CLOUD_LOOP / TREE_LOOP wide) so the even spacing lasts. Re-run when the screen turns.
+const CLOUD_GAP = 280, TREE_GAP = 140;
+let CLOUD_LOOP = 0, TREE_LOOP = 0;
+function makeScenery() {
+  const nc = Math.max(4, Math.round((W + 400) / CLOUD_GAP));
+  CLOUD_LOOP = W + 400;
+  clouds = Array.from({ length: nc }, (_, i) => ({ x: -200 + (i + Math.random() * 0.7) * CLOUD_LOOP / nc, y: rand(60, 320), s: rand(.7, 1.3) }));
+  const nt = Math.ceil((W + 300) / TREE_GAP) + 1;
+  TREE_LOOP = nt * TREE_GAP;
+  trees = Array.from({ length: nt }, (_, i) => ({ x: -100 + i * TREE_GAP + rand(0, 80), spec: pick(CFG.trees), s: rand(.6, 1) }));
+  flakes = Array.from({ length: Math.round(120 * Math.max(1, W / 1200)) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: rand(1, 3), v: rand(30, 80), d: Math.random() * 7 }));
 }
 resetWorld();
+let lastSceneryW = W;
+afterResize = () => { if (Math.abs(W - lastSceneryW) > 40) { lastSceneryW = W; makeScenery(); } };
 
 // TESTING ONLY box on the start screen. If the box is deleted, these just fall back to a normal game.
 const testInfinite = () => !!$('testInfinite')?.checked;          // gifts never run out, so you can't lose
@@ -392,13 +412,21 @@ function bannerBox() {
 // Input: arrow keys / WASD to move, Space to drop. On phones: the pad and the Drop button.
 // ------------------------------------------------------------
 const keys = new Set(), pad = { x: 0, y: 0, id: null };
-function clearInput() { keys.clear(); pad.x = 0; pad.y = 0; pad.id = null; $('dropBtn').classList.remove('pressed'); }
+function clearInput() {
+  keys.clear(); pad.x = 0; pad.y = 0; pad.id = null; $('dropBtn').classList.remove('pressed');
+  $('stickKnob').style.transform = ''; $('stick').classList.remove('active');
+}
 const KEY_DIR = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+// Keys give one of 8 directions; the joystick gives any direction at any strength. Both add up,
+// capped at full speed so diagonals aren't faster.
 function moveInput() {
-  let x = pad.x, y = pad.y;
-  for (const k of keys) { const d = KEY_DIR[k]; if (d) { x += d[0]; y += d[1]; } }
-  x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
-  if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }   // diagonals aren't faster
+  let kx = 0, ky = 0;
+  for (const k of keys) { const d = KEY_DIR[k]; if (d) { kx += d[0]; ky += d[1]; } }
+  kx = Math.max(-1, Math.min(1, kx)); ky = Math.max(-1, Math.min(1, ky));
+  if (kx && ky) { kx *= Math.SQRT1_2; ky *= Math.SQRT1_2; }
+  let x = kx + pad.x, y = ky + pad.y;
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
   return { x, y };
 }
 
@@ -510,8 +538,8 @@ function update(dt, realDt) {
   for (const p of pops) { p.y -= 50 * dt; p.life -= dt * .9; }
   pops = pops.filter(p => p.life > 0);
   for (const f of flakes) { f.d += dt; f.y += f.v * dt; f.x += (Math.sin(f.d) * 15 - move * .4) * dt; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } if (f.x < -5) f.x += W + 10; }
-  for (const cl of clouds) { cl.x -= move * .15 * dt; if (cl.x < -200) { cl.x = W + rand(50, 300); cl.y = rand(60, 320); } }
-  for (const t of trees) { t.x -= move * .5 * dt; if (t.x < -100) { t.x += 14 * 140; t.spec = pick(CFG.trees); } }
+  for (const cl of clouds) { cl.x -= move * .15 * dt; if (cl.x < -200) { cl.x += CLOUD_LOOP; cl.y = rand(60, 320); } }
+  for (const t of trees) { t.x -= move * .5 * dt; if (t.x < -100) { t.x += TREE_LOOP; t.spec = pick(CFG.trees); } }
 }
 
 // ------------------------------------------------------------
@@ -645,8 +673,8 @@ window.addEventListener('touchstart', () => { if (!touchSeen) { touchSeen = true
 function updateControls() {
   const want = C.show === 'always' || forceControls || (C.show !== 'never' && touchSeen);
   const on = want && state === 'play';
-  $('dpad').hidden = !on; $('dropBtn').hidden = !on;
-  $('controlsHelp').textContent = want ? 'Move with the pad · Tap DROP to drop' : 'Move: arrow keys or WASD · Drop: Space';
+  $('stick').hidden = !on; $('dropBtn').hidden = !on;
+  $('controlsHelp').textContent = want ? 'Move with the joystick · Tap DROP to drop' : 'Move: arrow keys or WASD · Drop: Space';
 }
 function setupControl(el, spec) {
   el.style.width = el.style.height = spec.size + 'px';
@@ -655,30 +683,43 @@ function setupControl(el, spec) {
 }
 $('levelEvery').textContent = CFG.levelUpEvery ?? 5;
 if ($('testLevel')) for (let n = 1; n <= Math.max(CFG.levels.length, LB.upTo ?? 10); n++) $('testLevel').add(new Option('Level ' + n, n));
-setupControl($('dpad'), C.dpad); setupControl($('dropBtn'), C.drop);
+// Joystick: a base picture with a knob picture on top that follows your thumb
+const ST = C.stick;
+$('stick').style.width = $('stick').style.height = ST.size + 'px';
+setupControl($('stickBase'), { file: ST.base, size: ST.size });
+setupControl($('stickKnob'), { file: ST.knob, size: ST.knobSize });
+$('stickKnob').style.margin = (-ST.knobSize / 2) + 'px 0 0 ' + (-ST.knobSize / 2) + 'px';
+setupControl($('dropBtn'), C.drop);
 updateControls();
 
-// Pad: where your thumb is, compared with the pad's centre, sets the direction (diagonals work too).
-const dpad = $('dpad');
-function padFrom(e) {
-  const r = dpad.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width * 2 - 1, ny = (e.clientY - r.top) / r.height * 2 - 1;
-  const dead = 0.25;
-  pad.x = nx > dead ? 1 : nx < -dead ? -1 : 0;
-  pad.y = ny > dead ? 1 : ny < -dead ? -1 : 0;
+// Joystick: works in any direction (all 360 degrees). The further the knob is pushed from the centre,
+// the faster Santa goes: full speed at the edge of the knob's reach. A small dead zone in the
+// middle stops tiny thumb wobbles from moving him. Your thumb can slide off the picture and keep steering.
+const stick = $('stick'), knob = $('stickKnob');
+function stickFrom(e) {
+  const r = stick.getBoundingClientRect(), reach = r.width * (ST.reach ?? 0.32);
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const len = Math.hypot(dx, dy);
+  if (len > reach) { dx *= reach / len; dy *= reach / len; }
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  const m = Math.min(1, len / reach), dead = ST.deadZone ?? 0.12;
+  const power = m <= dead ? 0 : (m - dead) / (1 - dead);
+  pad.x = len ? dx / Math.min(len, reach) * power : 0;
+  pad.y = len ? dy / Math.min(len, reach) * power : 0;
 }
-dpad.addEventListener('pointerdown', e => {
+function stickRelease() { pad.id = null; pad.x = 0; pad.y = 0; knob.style.transform = ''; stick.classList.remove('active'); }
+stick.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  pad.id = e.pointerId; try { dpad.setPointerCapture(e.pointerId); } catch {}
-  padFrom(e);
+  pad.id = e.pointerId; stick.classList.add('active'); try { stick.setPointerCapture(e.pointerId); } catch {}
+  stickFrom(e);
 });
-dpad.addEventListener('pointermove', e => { if (e.pointerId === pad.id) { e.preventDefault(); padFrom(e); } });
-const padUp = e => { if (e.pointerId === pad.id) { pad.id = null; pad.x = 0; pad.y = 0; } };
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => dpad.addEventListener(t, padUp));
+stick.addEventListener('pointermove', e => { if (e.pointerId === pad.id) { e.preventDefault(); stickFrom(e); } });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => stick.addEventListener(t, e => { if (e.pointerId === pad.id) stickRelease(); }));
 
 const dropBtn = $('dropBtn');
 dropBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dropBtn.classList.add('pressed'); dropGift(); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => dropBtn.addEventListener(t, () => dropBtn.classList.remove('pressed')));
-[dpad, dropBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
+[stick, dropBtn].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
 
 $('startBtn').addEventListener('click', startGame);
 $('enterBtn').addEventListener('click', () => { $('entryNote').hidden = false; });

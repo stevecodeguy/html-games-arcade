@@ -78,9 +78,13 @@ window.SPRITES_CONFIG = {
   // show: 'touch' = only on touch screens, 'always' = on every screen (handy for testing on a
   // computer), 'never' = hidden. Adding ?controls=1 to the page address also forces them on.
   // size = how wide each is drawn, in screen pixels.
+  // stick = the joystick (bottom left). It steers in any direction; pushing the knob further goes faster.
+  //   base / knob = the two pictures. knobSize = how wide the knob is drawn.
+  //   reach = how far the knob can travel from the centre, as a share of the base's width (0.32 = 32%).
+  //   deadZone = share of that reach in the middle that does nothing, so a resting thumb doesn't drift.
   controls: {
     show: 'touch',
-    dpad: { file: 'dpad.png', size: 150 },
+    stick: { base: 'joystick-base.png', knob: 'joystick-knob.png', size: 150, knobSize: 66, reach: 0.32, deadZone: 0.12 },
     drop: { file: 'drop-button.png', size: 120 }
   },
 
