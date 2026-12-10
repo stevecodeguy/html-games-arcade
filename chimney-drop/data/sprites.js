@@ -8,8 +8,8 @@
 // A missing image is drawn as a coloured box, so the game never breaks.
 // Santa's team is built from sleigh.png + reindeer-sprite.png (see santa.build). reindeer.png is no longer used.
 window.SPRITES_CONFIG = {
-  // Overall game speed. 1 = original, 1.6 = 60% faster (town, gifts, obstacles, everything in play).
-  gameSpeed: 1.6,
+  // Overall game speed. 1 = original, 2.08 = 108% faster (town, gifts, obstacles, everything in play).
+  gameSpeed: 2.08,
 
   startGifts: 15,      // gifts in the sleigh at the start
 
@@ -60,7 +60,7 @@ window.SPRITES_CONFIG = {
   //          Santa is drawn at smallScale size so there is room to move.
   // shortBelow / shortScale = on screens shorter than shortBelow screen pixels (phones on their side),
   //          Santa is drawn at shortScale size so he has room to fly up and down.
-  santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 10, speed: 360, top: 70, bottom: 480,
+  santa: { file: 'santa-6f.png', h: 127, dropX: 0.234, fps: 8, speed: 360, top: 70, bottom: 480,
            smallBelow: 600, smallScale: 0.72, shortBelow: 500, shortScale: 0.8,
            // build = put the team together from two pictures instead of using santa-6f.png:
            //   sleigh.png on the left, the reindeer strip (reindeerFrames frames side by side) right after it.
@@ -131,6 +131,12 @@ window.SPRITES_CONFIG = {
   ],
   // Mirror houses at random for more variety (set to false to turn off)
   houseFlip: true,
+  // Elves dancing on the snow in front of nice houses (not naughty ones). They jump and cheer when a gift lands in their chimney.
+  // elf-4f.png = 4 frames side by side (FPO). perHouse = [fewest, most] elves per house. hop = dance bounce, cheer = cheer jump (game pixels).
+  // backflipChance = share of elves that do backflips, every [shortest, longest] seconds, flipHeight high. Delete this line to turn elves off.
+  elves: { file: 'elf-4f.png', h: 80, fps: 6.4, perHouse: [1, 3], hop: 14, cheer: 70,
+           backflipChance: 0.4, backflipEvery: [2.5, 4.5], flipHeight: 60, flipTime: 0.875 },
+  dropLine: false,     // true = dotted line from the sleigh to the ground showing where a gift will fall
   chimney: { file: 'chimney.png', h: 80 },
   naughtySign: { file: 'naughty-sign.png', h: 88 },
 
@@ -143,6 +149,12 @@ window.SPRITES_CONFIG = {
   // To bring the moon back: file: 'moon.png', h: 90, glow: null
   skyLogo: { file: 'six12-logo-neg.png', h: 52, right: 50, top: 100, narrowH: 42, narrowSleighDrop: 20, alpha: 0.95,
              glow: null },
+  // Moon behind the clouds. besideLogo = gap in px between the moon and the left edge of the SIX12 logo (desktop).
+  // x / top = spot on phones, or everywhere if besideLogo is removed (x: 0 = left, 1 = right; top = distance from the top).
+  // face: true = the game draws an old-engraving man-in-the-moon face on it (big happy grin, eyes follow Santa). false = plain moon.png.
+  moon: { file: 'moon.png', h: 120, besideLogo: 30, x: 0.55, top: 95, face: true },
+  // Shooting stars, drawn by the game (no picture): one every [shortest, longest] seconds. Delete this line to turn them off.
+  shootingStars: { every: [4, 9], speed: 900, tail: 0.12 },
   cloud: { file: 'cloud.png', h: 60 },
   trees: [
     { file: 'tree-0.png', h: 120 },

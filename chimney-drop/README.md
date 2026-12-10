@@ -29,8 +29,10 @@ Any PNG size works. `h` in `data/sprites.js` sets how tall it's drawn (the scree
 | `house-0.png` … `house-4.png` | Houses | Set `chimneyX`, `chimneyY`, `roofY` per house in `sprites.js` so the chimney sits on the roof |
 | `chimney.png` | Chimney | Drawn behind the house, so its base can hide under the roof |
 | `naughty-sign.png` | Sign on naughty houses | |
+| `elf-4f.png` | Dancing elf, 4 frames side by side | FPO. Elves dance in front of nice houses and jump with a spin when a gift lands in their chimney. Some do backflips (`backflipChance`). Settings: `elves` in `sprites.js` (delete the line to turn them off) |
 | `six12-logo-neg.png` | SIX12 logo in the sky (replaces the moon) | Size, position, opacity and glow are under `skyLogo` in `sprites.js` |
-| `moon.png`, `cloud.png`, `tree-0.png`, `tree-1.png` | Background | `moon.png` is no longer used but kept in case you want it back |
+| `moon.png`, `cloud.png`, `tree-0.png`, `tree-1.png` | Background | The moon sits behind the clouds. The old-engraving man-in-the-moon face (big happy grin, eyes that follow Santa) is drawn by the game on top of `moon.png`; set `moon.face: false` for a plain moon. On desktop it sits just left of the SIX12 logo (`moon.besideLogo` = the gap in px); on phones it uses `x` / `top`. Position and size: `moon` in `sprites.js` |
+| (no file) | Shooting stars | Drawn by the game now and then. Settings: `shootingStars` in `sprites.js` (delete the line to turn them off) |
 
 ## Levels and speed
 
@@ -57,6 +59,8 @@ All in `data/sprites.js`:
 ## House order
 
 Houses are dealt from a shuffled deck: all of them appear once before any repeats, and the same house never appears more than twice in a row. Each house is also mirrored at random, which doubles the variety (set `houseFlip: false` in `sprites.js` to turn that off). Adding a house PNG and a line in `sprites.js` adds it to the deck automatically.
+
+The dotted line from the sleigh to the ground is off. Set `dropLine: true` in `sprites.js` to bring it back.
 
 ## Change colours
 

@@ -143,15 +143,15 @@
 
 <!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
      Change the number (and BUILD below) each time you publish. -->
-<script src="data/palette.js?v=3.8"></script>
-<script src="data/sprites.js?v=3.8"></script>
-<script src="data/sounds.js?v=3.8"></script>
+<script src="data/palette.js?v=3.15"></script>
+<script src="data/sprites.js?v=3.15"></script>
+<script src="data/sounds.js?v=3.15"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
-const BUILD = '3.8';   // shown in the Testing only box; match the ?v= numbers on the three script tags above
+const BUILD = '3.15';   // shown in the Testing only box; match the ?v= numbers on the three script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -226,7 +226,7 @@ const bannerSpecs = {}, bannerSpec = file => bannerSpecs[file] ??= { file, h: LB
 const bannerLetter = c => bannerSpec(LB.letter.replace('{c}', c)), bannerDigit = d => bannerSpec(LB.digit.replace('{d}', d));
 [...new Set(LB.word)].forEach(bannerLetter); for (let d = 0; d <= 9; d++) bannerDigit(d);
 bannerSpec(LB.bang); if (LB.sparkle) bannerSpec(LB.sparkle);
-[CFG.santa, CFG.chimney, CFG.naughtySign, CFG.skyLogo, CFG.cloud, OB.incoming, ...OB.types,
+[CFG.santa, CFG.chimney, CFG.naughtySign, ...(CFG.elves ? [CFG.elves] : []), ...(CFG.moon ? [CFG.moon] : []), CFG.skyLogo, CFG.cloud, OB.incoming, ...OB.types,
  ...CFG.gifts, ...CFG.houses, ...CFG.trees, ...Object.values(bannerSpecs)].forEach(load);
 const ready = spec => { const i = IMG[spec.file]; return i && i.complete && i.naturalWidth > 0 && i.fw; };
 // Drawn width for a sprite at its configured height
@@ -356,6 +356,108 @@ function drawNoseGlow(sy, sh, alpha) {
   ctx.restore();
 }
 
+// Old-engraving "man in the moon": beaming, eyes that follow Santa, face tipped down toward the houses (moon in sprites.js)
+let moonSpecks = null;
+function drawMoon(M) {
+  const r = M.h / 2, L = CFG.skyLogo;
+  let cx = W * (M.x ?? 0.55), top = M.top ?? 95;
+  if (M.besideLogo != null && !isNarrow()) {   // desktop: just left of the SIX12 logo, level with it, below the score boxes
+    const logoTop = Math.max(84 * H / window.innerHeight, L.top || 100);
+    cx = W - (L.right || 40) - spriteW(L) - M.besideLogo - r;
+    top = Math.max(84 * H / window.innerHeight + 6, logoTop + L.h / 2 - r);
+  }
+  const cy = top + r + Math.sin(time * 0.8) * 3, rot = Math.sin(time * 0.6) * 0.05;
+  drawSprite(M, cx, cy + r, { rot });
+  if (!M.face) return;
+  const INK = '#38393f', blink = (time % 5.3) < 0.14;
+  // Pupils point at Santa, nudged down toward the rooftops
+  let dx = santaLeft() + santaW() / 2 - cx, dy = santaDrawY() - santaH() / 2 - cy;
+  const d = Math.hypot(dx, dy) || 1; dx /= d; dy = Math.min(1, dy / d + 0.45);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.01, 0, 7); ctx.clip();
+  // grey skin over moon.png: pale silver-grey, darker rim, darker on the side away from Santa
+  const skin = ctx.createRadialGradient(-r * 0.25, -r * 0.2, r * 0.1, 0, 0, r);
+  skin.addColorStop(0, 'rgba(238, 239, 242, 0.93)'); skin.addColorStop(0.6, 'rgba(205, 207, 212, 0.92)'); skin.addColorStop(1, 'rgba(132, 135, 142, 0.96)');
+  ctx.fillStyle = skin; ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  const side = ctx.createLinearGradient(r * 0.1, 0, r, 0);
+  side.addColorStop(0, 'rgba(70, 72, 82, 0)'); side.addColorStop(1, 'rgba(70, 72, 82, 0.3)');
+  ctx.fillStyle = side; ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  if (!moonSpecks) moonSpecks = Array.from({ length: 160 }, () => { const a = Math.random() * 7, q = Math.sqrt(Math.random()); return [Math.cos(a) * q, Math.sin(a) * q, 0.004 + Math.random() * 0.011]; });
+  ctx.fillStyle = 'rgba(70, 72, 80, 0.3)';   // engraving specks
+  for (const [x, y, s] of moonSpecks) { ctx.beginPath(); ctx.arc(x * r, y * r, s * r, 0, 7); ctx.fill(); }
+
+  ctx.translate(-r * 0.08, r * 0.05); ctx.rotate(-0.1);   // face turned toward Santa and down
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
+  const soft = (x, y, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); };
+  const line = (w, a, f) => { ctx.lineWidth = r * w; ctx.globalAlpha = a; ctx.beginPath(); f(); ctx.stroke(); ctx.globalAlpha = 1; };
+  soft(-r * 0.45, r * 0.13, r * 0.21, r * 0.15, 'rgba(232, 130, 105, 0.45)'); soft(r * 0.42, r * 0.13, r * 0.19, r * 0.14, 'rgba(232, 130, 105, 0.4)');   // cheeks, pushed up by the grin
+
+  for (const s of [-1, 1]) {
+    const ex = s * r * 0.29, ey = -r * 0.17, ew = r * 0.16, eh = r * 0.1, near = s < 0;   // near = the eye on Santa's side
+    line(0.055, 1, () => { ctx.moveTo(ex - ew * 1.15, ey - r * 0.1); ctx.quadraticCurveTo(ex - ew * 0.1, ey - r * (near ? 0.38 : 0.34), ex + ew * 1.15, ey - r * (near ? 0.18 : 0.15)); });   // brow raised high: delighted
+    line(0.022, 0.55, () => { ctx.moveTo(ex - ew * 0.8, ey + eh * 0.95); ctx.quadraticCurveTo(ex, ey + eh * 1.6, ex + ew * 0.85, ey + eh * 0.85); });   // bag under the eye
+    if (blink) { line(0.04, 1, () => { ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey + eh * 0.7, ex + ew, ey); }); continue; }
+    ctx.save(); ctx.beginPath(); ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey - eh * 1.6, ex + ew, ey); ctx.quadraticCurveTo(ex, ey + eh * 1.5, ex - ew, ey); ctx.closePath();
+    ctx.fillStyle = '#fbf8e8'; ctx.fill(); ctx.clip();
+    ctx.fillStyle = '#3a2814'; ctx.beginPath(); ctx.arc(ex + dx * ew * 0.55, ey - eh * 0.25 + dy * eh * 0.3, r * 0.07, 0, 7); ctx.fill();   // pupil
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'; ctx.beginPath(); ctx.arc(ex + dx * ew * 0.55 - r * 0.02, ey - eh * 0.4 + dy * eh * 0.3, r * 0.018, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(ex - ew * 1.05, ey + 1); ctx.quadraticCurveTo(ex, ey - eh * 1.7, ex + ew * 1.05, ey + 1); ctx.quadraticCurveTo(ex, ey - eh * 1.3, ex - ew * 1.05, ey + 1);
+    ctx.fillStyle = '#cfd1d6'; ctx.fill();   // upper lid
+    ctx.beginPath(); ctx.moveTo(ex - ew * 1.05, ey); ctx.quadraticCurveTo(ex, ey + eh * 1.7, ex + ew * 1.05, ey); ctx.quadraticCurveTo(ex, ey + eh * 0.3, ex - ew * 1.05, ey);
+    ctx.fillStyle = '#d8dadf'; ctx.fill();   // lower lid pushed up by the smile: happy squint
+    line(0.035, 1, () => { ctx.moveTo(ex - ew * 1.05, ey); ctx.quadraticCurveTo(ex, ey + eh * 0.3, ex + ew * 1.05, ey); });
+    line(0.02, 0.6, () => { const o = s * ew * 1.12; ctx.moveTo(ex + o, ey - eh * 0.2); ctx.lineTo(ex + o * 1.25, ey - eh * 0.6); ctx.moveTo(ex + o, ey + eh * 0.1); ctx.lineTo(ex + o * 1.28, ey + eh * 0.3); });   // crow's feet
+    line(0.042, 1, () => { ctx.moveTo(ex - ew * 1.05, ey + 1); ctx.quadraticCurveTo(ex, ey - eh * 1.3, ex + ew * 1.05, ey + 1); });
+    line(0.02, 0.6, () => { ctx.moveTo(ex - ew * 0.95, ey - eh * 0.5); ctx.quadraticCurveTo(ex, ey - eh * 1.9, ex + ew, ey - eh * 0.4); });   // lid crease
+    line(0.02, 0.7, () => { ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey + eh * 1.5, ex + ew, ey); });
+  }
+
+  // nose: big and round, seen a little from the side, shadow on the far side
+  soft(r * 0.06, r * 0.0, r * 0.07, r * 0.14, 'rgba(70, 72, 82, 0.22)');
+  soft(-r * 0.03, r * 0.07, r * 0.12, r * 0.09, 'rgba(232, 233, 238, 0.55)');
+  line(0.03, 0.8, () => { ctx.moveTo(r * 0.04, -r * 0.13); ctx.quadraticCurveTo(r * 0.1, -r * 0.02, r * 0.11, r * 0.07); });
+  line(0.032, 1, () => { ctx.moveTo(-r * 0.15, r * 0.06); ctx.quadraticCurveTo(-r * 0.2, r * 0.15, -r * 0.09, r * 0.15); ctx.quadraticCurveTo(-r * 0.02, r * 0.19, r * 0.05, r * 0.15); ctx.quadraticCurveTo(r * 0.15, r * 0.16, r * 0.12, r * 0.07); });
+  ctx.fillStyle = INK; soft(-r * 0.075, r * 0.135, r * 0.025, r * 0.014, INK); soft(r * 0.06, r * 0.135, r * 0.02, r * 0.012, INK);   // nostrils
+
+  // smile lines and a big beaming grin: open, top teeth showing, corners curled up into the cheeks
+  line(0.024, 0.6, () => { ctx.moveTo(-r * 0.22, r * 0.07); ctx.quadraticCurveTo(-r * 0.52, r * 0.2, -r * 0.5, r * 0.42); });
+  line(0.024, 0.55, () => { ctx.moveTo(r * 0.19, r * 0.08); ctx.quadraticCurveTo(r * 0.48, r * 0.2, r * 0.46, r * 0.44); });
+  const sm = Math.sin(time * 1.3) * r * 0.012, mw = r * 0.4, mt = r * 0.24 - sm;
+  const mouth = () => { ctx.beginPath(); ctx.moveTo(-mw, mt); ctx.quadraticCurveTo(0, mt + r * 0.12, mw, mt + r * 0.02); ctx.quadraticCurveTo(r * 0.04, r * 0.76, -mw, mt); ctx.closePath(); };
+  mouth(); ctx.fillStyle = '#5c2416'; ctx.fill(); ctx.save(); ctx.clip();
+  ctx.fillStyle = '#fbf8e8'; ctx.beginPath(); ctx.ellipse(0, mt + r * 0.04, mw, r * 0.075, 0, 0, 7); ctx.fill();   // top teeth
+  ctx.fillStyle = '#d8707a'; ctx.beginPath(); ctx.ellipse(r * 0.03, r * 0.53, r * 0.18, r * 0.09, 0, 0, 7); ctx.fill();   // tongue
+  ctx.restore();
+  mouth(); ctx.lineWidth = r * 0.042; ctx.stroke();
+  line(0.032, 1, () => { ctx.moveTo(-mw - r * 0.07, mt - r * 0.07); ctx.quadraticCurveTo(-mw - r * 0.05, mt + r * 0.01, -mw + r * 0.01, mt + r * 0.01); });   // curled corners
+  line(0.032, 1, () => { ctx.moveTo(mw + r * 0.07, mt - r * 0.05); ctx.quadraticCurveTo(mw + r * 0.05, mt + r * 0.03, mw - r * 0.01, mt + r * 0.03); });
+  line(0.022, 0.45, () => { ctx.moveTo(-r * 0.1, r * 0.66); ctx.quadraticCurveTo(r * 0.0, r * 0.71, r * 0.1, r * 0.66); });   // chin
+  ctx.restore();
+}
+
+// Shooting stars: now and then a streak with a fading tail crosses the sky (shootingStars in sprites.js). Drawn in code, no picture.
+let shooters = [], shooterT = 3;
+function updateShooters(dt) {
+  const SS = CFG.shootingStars; if (!SS) return;
+  if ((shooterT -= dt) <= 0) {
+    shooterT = rand(...(SS.every || [4, 9]));
+    const dir = Math.random() < 0.5 ? -1 : 1, a = rand(0.35, 0.6), v = SS.speed ?? 900;
+    shooters.push({ x: rand(W * 0.15, W * 0.85), y: rand(30, H * 0.3), vx: dir * Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dur: rand(0.6, 0.9) });
+  }
+  for (const s of shooters) { s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt / s.dur; }
+  shooters = shooters.filter(s => s.life > 0);
+}
+function drawShooters() {
+  const tail = CFG.shootingStars?.tail ?? 0.12;
+  for (const s of shooters) {
+    const a = Math.min(1, s.life * 2, (1 - s.life) * 6), tx = s.x - s.vx * tail, ty = s.y - s.vy * tail;
+    const g = ctx.createLinearGradient(tx, ty, s.x, s.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, `rgba(255,255,240,${a})`);
+    ctx.strokeStyle = g; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(s.x, s.y); ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(s.x, s.y, 2.6, 0, 7); ctx.fill();
+  }
+}
+
 // ------------------------------------------------------------
 // Game state
 // ------------------------------------------------------------
@@ -396,7 +498,13 @@ function makeHouse(x) {
     (sinceNaughty >= (N.atLeastEvery ?? 6) - 1 || Math.random() < (N.chance ?? 0.22));
   lastNaughty = naughty; sinceNaughty = naughty ? 0 : sinceNaughty + 1;
   const flip = CFG.houseFlip !== false && Math.random() < 0.5;
-  return { idx, spec, x, w, flip, naughty, done: false, puffT: Math.random() };
+  const E = CFG.elves, elves = [];
+  if (E && !naughty) {
+    const n = Math.floor(rand(E.perHouse?.[0] ?? 0, (E.perHouse?.[1] ?? 2) + 1));
+    for (let i = 0; i < n; i++) elves.push({ dx: (n === 1 ? rand(-0.3, 0.3) : -0.3 + i * 0.6 / (n - 1) + rand(-0.06, 0.06)) * w, phase: rand(0, 7), rate: rand(4, 6.4),
+      backflip: Math.random() < (E.backflipChance ?? 0.4), every: rand(...(E.backflipEvery || [2.5, 4.5])), dir: Math.random() < 0.5 ? 1 : -1 });
+  }
+  return { idx, spec, x, w, flip, naughty, done: false, puffT: Math.random(), elves, cheerT: 0 };
 }
 function chimneyOf(hs) {
   const top = GROUND - hs.spec.h, cw = spriteW(CFG.chimney);
@@ -612,6 +720,7 @@ function moveInput() {
 // ------------------------------------------------------------
 function update(dt, realDt) {
   time += dt;
+  updateShooters(realDt);
   const move = state === 'play' ? speed : 60;   // slow drift behind the start screen
   scroll += move * dt;
 
@@ -633,7 +742,7 @@ function update(dt, realDt) {
   }
   clampSanta();
 
-  for (const hs of houses) { hs.x -= move * dt; if (hs.fade != null) hs.fade -= realDt; }
+  for (const hs of houses) { hs.x -= move * dt; if (hs.fade != null) hs.fade -= realDt; if (hs.cheerT > 0) hs.cheerT -= realDt; }
   houses = houses.filter(hs => hs.x + hs.w / 2 > -80 && !(hs.fade != null && hs.fade <= 0));
   if (breakT <= 0) {
     const last = houses[houses.length - 1];
@@ -665,7 +774,7 @@ function update(dt, realDt) {
         const perfect = Math.abs(g.x - c.cx) < c.cw * 0.18;
         streak++; delivered++;
         const pts = 10 + (perfect ? 5 : 0) + (streak - 1) * 5;
-        score += pts; hs.done = true;
+        score += pts; hs.done = true; hs.cheerT = 1;   // elves cheer
         pop(c.cx, c.top - 30, (perfect ? 'Perfect! ' : '') + '+' + pts, PALETTE.ui.good); sfx(perfect ? 'perfect' : 'chimney');
         burst(c.cx, c.top, PALETTE.ui.accent);
         for (let k = 0; k < 6; k++) puffs.push({ x: c.cx + rand(-10, 10), y: c.top, r: rand(10, 18), life: 1, vx: rand(-20, 20) });
@@ -785,6 +894,8 @@ function draw() {
     const hudBottom = 84 * H / window.innerHeight;   // score boxes are fixed CSS size; keep the logo below them
     drawSprite(L, W - (L.right || 40) - spriteW(L) / 2, Math.max(hudBottom, L.top || 100) + L.h, { alpha: L.alpha ?? 1, glow: L.glow });
   }
+  drawShooters();
+  if (CFG.moon) drawMoon(CFG.moon);
   for (const cl of clouds) drawSprite(CFG.cloud, cl.x, cl.y, { h: CFG.cloud.h * cl.s, alpha: .8 });
 
   hill(PALETTE.hills.back, GROUND - 170, 40, .004, .15);
@@ -802,6 +913,16 @@ function draw() {
     }
   }
   ctx.fillStyle = PALETTE.ground; ctx.fillRect(0, GROUND, W, H - GROUND);
+  // Dancing elves on the snow. A cheer = one big jump with a spin.
+  const E = CFG.elves;
+  if (E) for (const hs of houses) for (const el of hs.elves || []) {
+    const alpha = hs.fade != null ? Math.max(0, hs.fade / HOUSE_FADE) : 1, c = hs.cheerT > 0 ? 1 - hs.cheerT : -1;
+    const b = el.backflip && c < 0 ? ((time + el.phase) % el.every) / (E.flipTime ?? 0.7) : 2;   // 0..1 while doing a backflip
+    let hop = Math.abs(Math.sin(time * el.rate + el.phase)) * (E.hop ?? 10), rot = Math.sin(time * el.rate + el.phase) * 0.08;
+    if (c >= 0) { hop += Math.sin(c * Math.PI) * (E.cheer ?? 55); rot = c * Math.PI * 2; }
+    else if (b < 1) { hop = Math.sin(b * Math.PI) * (E.flipHeight ?? 60); rot = -el.dir * b * Math.PI * 2; }
+    drawSprite(E, hs.x + el.dx, GROUND + 16 - hop, { frame: time * (E.fps || 8) + el.phase, flip: b < 1 ? el.dir > 0 : Math.sin(time * 1.3 + el.phase) > 0, rot, alpha });
+  }
 
   ctx.fillStyle = PALETTE.smoke;
   for (const p of puffs) { ctx.globalAlpha = Math.max(0, p.life); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
@@ -813,7 +934,7 @@ function draw() {
 
   // Santa + sleigh + reindeer (one animation strip). Blinks after being hit.
   const sy = santaDrawY(), sh = santaH();
-  if (state === 'play' && giftsLeft > 0) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.moveTo(santa.x, sy + 10); ctx.lineTo(santa.x, GROUND); ctx.stroke(); ctx.setLineDash([]); }
+  if (CFG.dropLine && state === 'play' && giftsLeft > 0) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.moveTo(santa.x, sy + 10); ctx.lineTo(santa.x, GROUND); ctx.stroke(); ctx.setLineDash([]); }
   const blink = santa.safeT > 0 && Math.floor(santa.safeT * 10) % 2 === 0 ? 0.3 : 1;
   drawSprite(S, santaLeft() + santaW() / 2, sy, { h: sh, frame: time * (S.fps || 10), alpha: blink });
   drawNoseGlow(sy, sh, blink);
