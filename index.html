@@ -87,6 +87,14 @@
     background:linear-gradient(180deg,#d7e3f4,#f4f8ff);
     clip-path:polygon(0 40%,15% 22%,30% 38%,48% 18%,64% 36%,80% 20%,100% 34%,100% 100%,0 100%); }
 
+  .assault { background:linear-gradient(180deg,#120a1e,#3a1430 55%,#7a2a18); }
+  .assault::before { content:""; position:absolute; inset:0;
+    background-image:radial-gradient(60px 40px at 70% 72%,rgba(255,170,60,0.85),transparent 70%),radial-gradient(30px 22px at 30% 80%,rgba(255,120,40,0.7),transparent 70%),
+      radial-gradient(1.5px 1.5px at 20% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 12%,#fff,transparent),radial-gradient(1px 1px at 85% 30%,#fff,transparent); }
+  .assault::after { content:""; position:absolute; left:-10%; right:-10%; bottom:0; height:34%;
+    background:linear-gradient(180deg,#c9d3e4,#eef2fa);
+    clip-path:polygon(0 40%,15% 22%,30% 38%,48% 18%,64% 36%,80% 20%,100% 34%,100% 100%,0 100%); }
+
   footer { max-width:1080px; margin:46px auto 0; text-align:center; color:#6b7099; font-size:13px; }
   footer a { color:#8b91b4; }
 </style>
@@ -152,6 +160,20 @@
         <h2>Chimney Drop</h2>
         <div class="sub">Deliver the Gifts</div>
         <p>Fly Santa's sleigh over town and drop gifts down the chimneys. Skip the naughty houses, dodge owls, planes &amp; UFOs, and level up as it speeds up.</p>
+        <span class="play">PLAY ▸</span>
+      </div>
+    </a>
+
+    <a class="card" href="chimney-assault/chimney-assault.html">
+      <div class="thumb">
+        <div class="scene assault"></div>
+        <span class="badge">Holiday Mayhem</span>
+        <span class="emoji">💥</span>
+      </div>
+      <div class="body">
+        <h2>Chimney Assault</h2>
+        <div class="sub">Survive the Elves</div>
+        <p>Santa's 8 reindeer are under fire. Machine-gun elves open up from the snow, every hit sends reindeer down in flames, and when the last ones go, Santa goes with them.</p>
         <span class="play">PLAY ▸</span>
       </div>
     </a>
