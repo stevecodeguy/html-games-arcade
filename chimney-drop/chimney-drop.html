@@ -128,7 +128,7 @@
   <div id="howTo">
     <p>Fly Santa and drop a gift down each chimney.</p>
     <p class="howto-key">Skip the naughty houses.</p>
-    <p>Dodge the owls, planes and other things in the sky.</p>
+    <p>Dodge the elves&rsquo; snowballs, planes and other things in the sky.</p>
     <p>Land <span id="levelEvery">5</span> gifts to reach the next level.</p>
   </div>
   <p id="finalMsg" hidden></p>
@@ -143,15 +143,15 @@
 
 <!-- ?v= makes phones fetch the settings files that match this page instead of an old saved copy.
      Change the number (and BUILD below) each time you publish. -->
-<script src="data/palette.js?v=3.15"></script>
-<script src="data/sprites.js?v=3.15"></script>
-<script src="data/sounds.js?v=3.15"></script>
+<script src="data/palette.js?v=3.16"></script>
+<script src="data/sprites.js?v=3.16"></script>
+<script src="data/sounds.js?v=3.16"></script>
 <script>
 // ============================================================
 // CHIMNEY DROP v3 - Pure Canvas 2D, no dependencies
 // Colours: data/palette.js   Images, sizes, levels, obstacles: data/sprites.js
 // ============================================================
-const BUILD = '3.15';   // shown in the Testing only box; match the ?v= numbers on the three script tags above
+const BUILD = '3.16';   // shown in the Testing only box; match the ?v= numbers on the three script tags above
 const PALETTE = window.PALETTE, CFG = window.SPRITES_CONFIG;
 for (const [k, v] of Object.entries(PALETTE.ui)) document.documentElement.style.setProperty('--' + k, v);
 
@@ -187,8 +187,8 @@ function load(spec) {
   if (spec.build) return buildTeam(spec);
   const img = new Image();
   img.onload = () => {
-    const m = spec.file.match(/-(\d+)f\.png$/i), n = m ? +m[1] : 1;
-    img.frames = n > 1 && img.naturalWidth % n === 0 ? n : 1;
+    const m = spec.file.match(/-(\d+)f\.png$/i), n = spec.frames || (m ? +m[1] : 1);   // frames: in sprites.js overrides the file name
+    img.frames = n > 1 ? n : 1;   // frame width needn't be a whole number of pixels
     img.fw = img.naturalWidth / img.frames;
   };
   img.onerror = () => console.warn('Sprite not found:', CFG.dir + spec.file);
@@ -197,6 +197,13 @@ function load(spec) {
 }
 // Santa team built at load from two pictures: sleigh on the left, reindeer strip on the right
 // (see `build` in sprites.js). Gives one strip the rest of the code treats like santa-6f.png.
+// lulz: the reindeer team. setTeam(k) shows k pairs; the front pair breaks off on each hit.
+const team = { list: null, left: 0 };
+function setTeam(k) {
+  if (!team.list) return;
+  team.left = Math.max(0, Math.min(team.list.length - 1, k));
+  const c = team.list[team.left]; IMG[CFG.santa.file] = c; CFG.santa.dropX = team.dropPx / c.fw;
+}
 function buildTeam(spec) {
   const b = spec.build, sl = new Image(), rd = new Image();
   let left = 2;
@@ -204,15 +211,24 @@ function buildTeam(spec) {
   const done = () => {
     if (--left) return;
     const n = b.reindeerFrames || 1, rw = rd.naturalWidth / n, rh = rd.naturalHeight, bob = b.sleighBob || 0;
-    const fw = sl.naturalWidth + rw, fh = Math.max(sl.naturalHeight + b.sleighY + bob, rh + b.reindeerY);
-    const c = document.createElement('canvas'); c.width = fw * n; c.height = fh;
-    const g = c.getContext('2d');
-    for (let f = 0; f < n; f++) {
-      g.drawImage(rd, f * rw, 0, rw, rh, f * fw + sl.naturalWidth, b.reindeerY, rw, rh);
-      g.drawImage(sl, f * fw, b.sleighY + Math.round(Math.sin(f / n * Math.PI * 2) * bob));
+    const fh = Math.max(sl.naturalHeight + b.sleighY + bob, rh + b.reindeerY), P = b.pairs ?? 1;
+    // lulz: one team picture per number of reindeer pairs left (P .. 0), pairs nose to tail in front of the sleigh
+    Object.assign(team, { list: [], rd, rw, rh, sl, reindeerY: b.reindeerY, sleighY: b.sleighY });
+    team.dropPx = (S.dropX ?? 0.234) * (sl.naturalWidth + rw);   // drop point stays in the middle of the sleigh
+    for (let k = 0; k <= P; k++) {
+      const fw = Math.ceil(sl.naturalWidth + rw * k + (k ? 0 : 20));
+      const c = document.createElement('canvas'); c.width = fw * n; c.height = fh;
+      const g = c.getContext('2d');
+      for (let f = 0; f < n; f++) {
+        for (let p = k - 1; p >= 0; p--) g.drawImage(rd, f * rw, 0, rw, rh, f * fw + sl.naturalWidth + p * rw, b.reindeerY, rw, rh);
+        g.drawImage(sl, f * fw, b.sleighY + Math.round(Math.sin(f / n * Math.PI * 2) * bob));
+      }
+      Object.assign(c, { complete: true, naturalWidth: c.width, naturalHeight: c.height, frames: n, fw, sleighW: sl.naturalWidth,
+        leadX: k ? sl.naturalWidth + (k - 1) * rw : null });
+      team.list.push(c);
     }
-    Object.assign(c, { complete: true, naturalWidth: c.width, naturalHeight: c.height, frames: n, fw, sleighW: sl.naturalWidth });
-    IMG[spec.file] = c;
+    team.fullAspect = team.list[P].fw / fh;
+    setTeam(P);
   };
   for (const [im, file] of [[sl, b.sleigh], [rd, b.reindeer]]) {
     im.onload = done;
@@ -226,7 +242,7 @@ const bannerSpecs = {}, bannerSpec = file => bannerSpecs[file] ??= { file, h: LB
 const bannerLetter = c => bannerSpec(LB.letter.replace('{c}', c)), bannerDigit = d => bannerSpec(LB.digit.replace('{d}', d));
 [...new Set(LB.word)].forEach(bannerLetter); for (let d = 0; d <= 9; d++) bannerDigit(d);
 bannerSpec(LB.bang); if (LB.sparkle) bannerSpec(LB.sparkle);
-[CFG.santa, CFG.chimney, CFG.naughtySign, ...(CFG.elves ? [CFG.elves] : []), ...(CFG.moon ? [CFG.moon] : []), CFG.skyLogo, CFG.cloud, OB.incoming, ...OB.types,
+[CFG.santa, ...(CFG.sleighDown ? [CFG.sleighDown] : []), CFG.chimney, CFG.naughtySign, ...(CFG.elves ? [CFG.elves] : []), ...(CFG.moon ? [CFG.moon] : []), CFG.skyLogo, CFG.cloud, OB.incoming, ...OB.types,
  ...CFG.gifts, ...CFG.houses, ...CFG.trees, ...Object.values(bannerSpecs)].forEach(load);
 const ready = spec => { const i = IMG[spec.file]; return i && i.complete && i.naturalWidth > 0 && i.fw; };
 // Drawn width for a sprite at its configured height
@@ -315,7 +331,13 @@ const SYNTH = {
                for (let i = 0; i < 6; i++) bell(2600 - i * 220 + Math.random() * 80, 0.1 + i * 0.07, 0.07); },
   levelUp:   () => [784, 988, 1175, 1568].forEach((f, i) => { tone(f, i * 0.09, 0.32, { type: 'triangle', vol: 0.16 }); bell(f * 2, i * 0.09, 0.05); }),
   bannerPop: () => { tone(420, 0, 0.12, { vol: 0.25, to: 1300 }); noise(0, 0.08, { vol: 0.1, freq: 4000 }); },
-  gameOver:  () => [784, 659, 523].forEach((f, i) => tone(f, i * 0.18, 0.45, { type: 'triangle', vol: 0.18 }))
+  gameOver:  () => [784, 659, 523].forEach((f, i) => tone(f, i * 0.18, 0.45, { type: 'triangle', vol: 0.18 })),
+  // lulz
+  gun:       () => { noise(0, 0.05, { vol: 0.12, freq: 1400, q: 1.5 }); tone(160, 0, 0.05, { type: 'square', vol: 0.05, to: 60 }); },
+  shotDown:  () => slide(1400, 180, 0, 1.4, { type: 'sine', vol: 0.12 }),   // falling whistle
+  throw:     () => noise(0, 0.14, { vol: 0.1, freq: 900, q: 0.8 }),            // snowball whoosh
+  freed:     () => { jingle(0, 4, 0.08); slide(500, 1300, 0, 0.5, { type: 'triangle', vol: 0.12 }); },   // reindeer gallop off: bells + rising whistle
+  boom:      () => { noise(0, 0.9, { vol: 0.4, freq: 300, q: 0.7 }); tone(90, 0, 0.8, { type: 'sine', vol: 0.4, to: 30 }); noise(0, 0.15, { vol: 0.25, freq: 2500, q: 1 }); }
 };
 function sfx(name) {
   if (sfxOff || !actx) return;
@@ -342,9 +364,9 @@ document.addEventListener('visibilitychange', () => { if (!music) return; if (do
 // points = where the nose is in each frame of the reindeer strip, in that picture's pixels.
 function drawNoseGlow(sy, sh, alpha) {
   const ng = S.build && S.build.noseGlow, img = IMG[S.file];
-  if (!ng || !ng.points || !img || !img.sleighW) return;
+  if (!ng || !ng.points || !img || img.leadX == null || santa.dead) return;
   const f = Math.floor(time * (S.fps || 10)) % img.frames, p = ng.points[f % ng.points.length];
-  const k = sh / img.naturalHeight, x = santaLeft() + (img.sleighW + p[0]) * k, y = sy - sh + ((S.build.reindeerY || 0) + p[1]) * k;
+  const k = sh / img.naturalHeight, x = santaLeft() + (img.leadX + p[0]) * k, y = sy - sh + ((S.build.reindeerY || 0) + p[1]) * k;
   const r = (ng.size || 8) * k * (1 + 0.25 * Math.sin(time * (ng.pulse || 6))), c = ng.color || '255, 40, 40';
   ctx.save(); ctx.globalAlpha *= alpha; ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
@@ -542,7 +564,7 @@ const testInfinite = () => !!$('testInfinite')?.checked;          // gifts never
 const testStartLevel = () => +($('testLevel')?.value || 1);
 let levelBase = 0;   // levels skipped by the Start level setting, so level-ups still need levelUpEvery gifts each
 function startGame() {
-  state = 'play'; time = 0; score = 0; giftsLeft = testInfinite() ? Infinity : START_GIFTS; streak = 0; delivered = 0; cooldown = 0; endTimer = -1;
+  state = 'play'; santa.dead = false; setTeam(CFG.santa.build?.pairs ?? 1); fallers = []; fires = []; bullets = []; booms = []; shakeT = 0; obDeck = []; obUsed = {}; obLast = null; throwPlan = null; time = 0; score = 0; giftsLeft = testInfinite() ? Infinity : START_GIFTS; streak = 0; delivered = 0; cooldown = 0; endTimer = -1;
   audioStart(); sfx('start');
   level = testStartLevel(); levelBase = level - 1; speed = levelCfg().speed; breakT = 0;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // so arrow keys move Santa, not the dropdown
@@ -552,10 +574,10 @@ function startGame() {
   resetWorld();
   $('overlay').classList.add('hidden'); $('hud').hidden = false; updateHud(); measureHud(); updateControls();
 }
-function endGame() {
+function endGame(why) {
   state = 'over'; sfx('gameOver');
   let best = 0; try { best = +localStorage.getItem('chimney-drop-best') || 0; if (score > best) localStorage.setItem('chimney-drop-best', score); } catch {}
-  $('subTitle').textContent = score > best && best > 0 ? 'New best!' : 'Sleigh empty';
+  $('subTitle').textContent = why || (score > best && best > 0 ? 'New best!' : 'Sleigh empty');
   $('finalScore').textContent = score; $('finalScore').hidden = false;
   $('finalMsg').textContent = delivered + ' gifts delivered · Level ' + level + (best ? ' · Best ' + Math.max(best, score) : '');
   $('finalMsg').hidden = false; $('howTo').hidden = true;
@@ -567,7 +589,7 @@ function endGame() {
 function updateHud() { $('scoreVal').textContent = score; $('giftsVal').textContent = giftsLeft === Infinity ? '∞' : giftsLeft; $('levelVal').textContent = 'Level ' + level; }
 
 function dropGift() {
-  if (state !== 'play' || giftsLeft <= 0 || cooldown > 0) return;
+  if (state !== 'play' || giftsLeft <= 0 || cooldown > 0 || santa.dead) return;
   giftsLeft--; cooldown = 0.22; updateHud();
   gifts.push({ spec: pick(CFG.gifts), x: santa.x, y: santaDrawY() + 10, vy: 60, rot: 0, vr: rand(-4, 4) });
   sfx('drop');
@@ -578,8 +600,8 @@ function dropGift() {
 // which sits dropX of the way across the picture.
 // ------------------------------------------------------------
 const S = CFG.santa;
-const santaH = () => S.h * (W < (S.smallBelow ?? 600) ? (S.smallScale ?? 0.72)
-  : window.innerHeight < (S.shortBelow ?? 500) ? (S.shortScale ?? 0.8) : 1);   // phones on their side: short screen
+const santaH = () => Math.min(team.fullAspect ? W * 0.62 / team.fullAspect : 1e9, S.h * (W < (S.smallBelow ?? 600) ? (S.smallScale ?? 0.72)
+  : window.innerHeight < (S.shortBelow ?? 500) ? (S.shortScale ?? 0.8) : 1));   // lulz: the long team always fits the screen
 const santaW = () => spriteW(S, santaH());
 const santaLeft = () => santa.x - santaW() * (S.dropX ?? 0.234);
 const santaDrawY = () => santa.y + Math.sin(time * 2.5) * 5;   // gentle bob
@@ -624,8 +646,23 @@ function flightBand() {   // the heights Santa can reach: obstacles fly inside t
   const h = santaH(), top = Math.max(S.top ?? 70, hudGap().bottom + 4);
   return { top: top + 10, bottom: santaFloor() - h * 0.9, h };   // leaves room for Santa to duck under the lowest one
 }
+// Obstacle order: dealt from a shuffled deck so every type comes round before any repeat,
+// never the same one twice in a row. A type with perGame (the UFO) shows up at most that many
+// times per game; with chance set, it's only added to each new deck that share of the time,
+// so it turns up at a random point instead of always early.
+let obDeck = [], obUsed = {}, obLast = null;
+function nextObstacleType() {
+  const ok = t => !(t.perGame && (obUsed[t.name] || 0) >= t.perGame);
+  obDeck = obDeck.filter(ok);
+  if (!obDeck.length) obDeck = shuffle(OB.types.filter(t => ok(t) && (t.chance == null || Math.random() < t.chance)));
+  if (!obDeck.length) obDeck = shuffle(OB.types.filter(t => ok(t) && !t.perGame));
+  let i = obDeck.length > 1 && obDeck[0] === obLast ? 1 : 0;
+  const t = obDeck.splice(i, 1)[0] || pick(OB.types.filter(ok));
+  obLast = t; obUsed[t.name] = (obUsed[t.name] || 0) + 1;
+  return t;
+}
 function queueObstacle() {
-  const type = pick(OB.types), band = flightBand(), oh = type.h;
+  const type = nextObstacleType(), band = flightBand(), oh = type.h;
   // Half the time aim near Santa's current height, otherwise anywhere in the band.
   const lo = band.top + oh / 2 + (type.wave || 0), hi = band.bottom - oh / 2 - (type.wave || 0);
   let mid = Math.random() < 0.5 ? santa.y - band.h / 2 + rand(-40, 40) : rand(lo, hi);
@@ -642,13 +679,159 @@ function obstacleBox(o) {   // hit box = middle 65% of the picture
 }
 function hitSanta(o) {
   o.hit = true; o.vy = -160; o.vr = rand(-6, 6);
+  damageSanta(o.x, o.y);
+}
+// lulz: any hit (obstacle or elf fire) costs gifts as before, and the front reindeer pair breaks off in flames.
+// No reindeer left = the sleigh itself goes down and the game ends.
+function damageSanta(hx, hy) {
+  if (santa.dead) return;   // already going down
+  const o = { x: hx, y: hy };
   const lost = giftsLeft === Infinity ? 0 : Math.min(giftsLeft, OB.hitGifts ?? 1);
   giftsLeft -= lost; score = Math.max(0, score - (OB.hitScore ?? 0)); streak = 0;
   santa.safeT = OB.safeTime ?? 1.5;
   pop(santa.x + santaW() * 0.3, santaDrawY() - santaH() - 10, lost ? 'Ouch! -' + lost + ' gift' : 'Ouch!', PALETTE.ui.bad, 26);
   burst(o.x, o.y, PALETTE.ui.bad, 14); sfx('hit');
   updateHud();
+  breakOff();
 }
+// A hit unhitches the front pair of reindeer: they gallop off into the sky.
+// When the last pair leaves, the sleigh glides down, lands on the snow and slides to a stop; then the game ends.
+function breakOff() {
+  if (!team.list) return;
+  const k = santaH() / team.list[team.left].naturalHeight, top = santaDrawY() - santaH();
+  if (team.left > 0) {   // front pair flies away, still galloping
+    const x0 = santaLeft() + (team.sl.naturalWidth + (team.left - 1) * team.rw) * k;
+    fallers.push({ img: team.rd, free: true, frames: team.list[0].frames || 1, sx: 0, sw: team.rw, sh: team.rh, w: team.rw * k, h: team.rh * k,
+      x: x0 + team.rw * k / 2, y: top + (team.reindeerY + team.rh / 2) * k, vx: rand(140, 200), vy: -rand(110, 170), rot: -0.15, vr: 0 });
+    setTeam(team.left - 1); sfx('freed');
+    pop(x0 + team.rw * k / 2, top - 30, 'Reindeer escaped!', PALETTE.ui.text, 22);
+  }
+  if (team.left === 0) {   // no reindeer left: the sleigh glides down to the snow
+    // Swap to sleighDown.png (Santa holding the empty reins). It grows from the flying sleigh's size to
+    // sleighDown.h while it glides, so it lands bigger than the elves.
+    const SD = CFG.sleighDown, img = SD && ready(SD) ? IMG[SD.file] : team.sl;
+    const h0 = team.sl.naturalHeight * k, aspect = img.naturalWidth / img.naturalHeight;
+    fallers.push({ img, land: true, sx: 0, sw: img.naturalWidth, sh: img.naturalHeight, w: h0 * aspect, h: h0, h0, hT: SD && img !== team.sl ? SD.h : h0, aspect,
+      x: santaLeft() + team.sl.naturalWidth * k / 2, y: top + (team.sleighY + team.sl.naturalHeight / 2) * k, y0: top + (team.sleighY + team.sl.naturalHeight / 2) * k, vx: 60, vy: 20, rot: 0, vr: 0 });
+    santa.dead = true;
+  }
+}
+
+// lulz: things going down in flames, fire particles, explosions, elf bullets
+let fallers = [], fires = [], bullets = [], shakeT = 0, throwPlan = null;
+function flame(x, y, n = 3, big = 1) {
+  for (let i = 0; i < n; i++) fires.push({ x: x + rand(-8, 8) * big, y: y + rand(-6, 6) * big, vx: rand(-30, 30) * big, vy: -rand(30, 90) * big, r: rand(5, 11) * big, life: 1, decay: rand(1.4, 2.4) });
+}
+function explode(x, y) {
+  flame(x, y - 20, 70, 3.6); burst(x, y, '#ffcc33', 40); burst(x, y, '#ff5522', 34); burst(x, y, '#ffffff', 16);
+  booms.push({ x, y: y - 20, t: 0 }); shakeT = 0.5; sfx('boom');
+}
+let booms = [];   // white flash + expanding ring for each explosion
+function updateLulz(dt, realDt, move) {
+  for (const f of fallers) {
+    if (f.free) {   // freed reindeer: gallop up and away, animation keeps running
+      f.vy -= 30 * realDt; f.x += f.vx * realDt; f.y += f.vy * realDt;
+      f.sx = (Math.floor(time * (S.fps || 10)) % f.frames) * f.sw;
+      if (f.x - f.w > W + 40 || f.y + f.h < -40) f.done = true;
+    } else if (f.land) {   // sleigh: glide down, touch down, slide to a stop with the town
+      const floorY = GROUND + 26 - f.hT / 2;   // runners sit below the elves' feet (elves stand at GROUND + 16), so no elf shows under the back ski
+      if (!f.landed) {
+        f.vy = Math.min(f.vy + 260 * realDt, 220); f.x += f.vx * realDt; f.y += f.vy * realDt;
+        const p = Math.max(0, Math.min(1, (f.y - f.y0) / Math.max(1, floorY - f.y0)));   // grow on the way down
+        f.h = f.h0 + (f.hT - f.h0) * p; f.w = f.h * f.aspect;
+        f.rot = Math.min(0.12, f.vy / 1500);   // nose tips down a little
+        if (f.y >= floorY) { f.y = floorY; f.landed = true; f.rot = 0; burst(f.x, GROUND, '#ffffff', 26); puffs.push({ x: f.x - f.w * 0.4, y: GROUND - 6, r: 16, life: 1, vx: -30 }, { x: f.x + f.w * 0.3, y: GROUND - 6, r: 14, life: 1, vx: 30 }); sfx('miss'); endTimer = 1.8 * (CFG.gameSpeed || 1); }   // about 1.8 real seconds on the ground before the end screen
+      } else { f.x -= move * dt; if (Math.random() < 0.3 && move > 20) burst(f.x - f.w * 0.3, GROUND, '#ffffff', 1); }
+    }
+  }
+  fallers = fallers.filter(f => !f.done);
+  for (const p of fires) { p.x += (p.vx - move * 0.3) * dt; p.y += p.vy * dt; p.vy -= 40 * dt; p.r += 14 * dt; p.life -= p.decay * dt; }
+  fires = fires.filter(p => p.life > 0);
+  if (shakeT > 0) shakeT -= realDt;
+  for (const b of booms) b.t += realDt; booms = booms.filter(b => b.t < 0.5);
+  // Elves throw snowballs: a short wind-up (snowball held up over their head), then a lob in an arc
+  // at where Santa is at that moment. Keep moving and it misses. Settings: elves.snowballs in sprites.js.
+  const SB = CFG.elves && CFG.elves.snowballs;
+  if (SB && state === 'play' && !santa.dead) {
+    const inRange = [];
+    for (const hs of houses) for (const el of hs.elves || []) {
+      const gx = hs.x + el.dx;
+      const sbx = sleighBox();
+      if (hs.fade != null || gx > W - 20 || gx < sbx.r + 60) { if (el.windT > 0 && throwPlan) throwPlan.due.push(0); el.windT = 0; continue; }   // only elves on screen ahead of the sleigh; a throw cut short goes back in the queue
+      if (el.windT > 0 && (el.windT -= realDt) <= 0) {   // release
+        const sx = gx, sy = GROUND + 16 - CFG.elves.h * 0.8 - (SB.size ?? 8);
+        const tx = (sbx.l + sbx.r) / 2, ty = (sbx.t + sbx.b) / 2;   // aim at Santa's sleigh
+        const T = Math.max(SB.minTime ?? 0.8, Math.min(SB.maxTime ?? 1.5, Math.hypot(tx - sx, ty - sy) / (SB.speed ?? 420))), g = SB.gravity ?? 420;
+        bullets.push({ x: sx, y: sy, vx: (tx - sx) / T, vy: (ty - sy) / T - 0.5 * g * T, g, r: SB.size ?? 8 });
+        sfx('throw');
+      }
+      if (!(el.windT > 0)) inRange.push(el);
+    }
+    // Throws per level: levels[].snowballs in sprites.js lists, for each throw, how many gifts must be
+    // landed in this level before it comes (0 = soon after the level starts). Each one waits a moment,
+    // then a random elf on screen winds up and throws.
+    const lvGifts = delivered - (level - levelBase - 1) * (CFG.levelUpEvery ?? 5);
+    if (!throwPlan || throwPlan.level !== level) throwPlan = { level, left: [...(levelCfg().snowballs || [])], due: [] };
+    if (breakT <= 0) {
+      for (let i = throwPlan.left.length - 1; i >= 0; i--) if (lvGifts >= throwPlan.left[i]) {
+        throwPlan.due.push(throwPlan.left[i] === 0 ? rand(2, 3.5) : rand(0.6, 1.8)); throwPlan.left.splice(i, 1);
+      }
+      for (let i = 0; i < throwPlan.due.length; i++) throwPlan.due[i] -= realDt;
+      const k = throwPlan.due.findIndex(t => t <= 0);
+      if (k >= 0 && inRange.length) { pick(inRange).windT = SB.windUp ?? 0.4; throwPlan.due.splice(k, 1); }   // waits for an elf on screen if none
+    }
+  }
+  const sb = state === 'play' && !santa.dead ? sleighBox() : null;
+  for (const b of bullets) {
+    b.vy += b.g * realDt; b.x += b.vx * realDt; b.y += b.vy * realDt;
+    if (sb && santa.safeT <= 0 && b.x + b.r > sb.l && b.x - b.r < sb.r && b.y + b.r > sb.t && b.y - b.r < sb.b) { b.done = true; burst(b.x, b.y, '#ffffff', 16); damageSanta(b.x, b.y); }
+    else if (b.y >= GROUND) { b.done = true; burst(b.x, GROUND, '#ffffff', 6); }
+  }
+  bullets = bullets.filter(b => !b.done && b.x > -40 && b.x < W + 40 && b.y > -400 && b.y < H);
+}
+function drawLulz() {
+  for (const b of bullets) drawSnowball(b.x, b.y, b.r);   // snowballs in flight
+  for (const f of fallers) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.drawImage(f.img, f.sx, 0, f.sw, f.sh, -f.w / 2, -f.h / 2, f.w, f.h); ctx.restore(); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const b of booms) {   // flash, then a ring rushing outward
+    const p = b.t / 0.5, g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 160 * p + 40);
+    g.addColorStop(0, `rgba(255, 250, 220, ${1 - p})`); g.addColorStop(1, 'rgba(255, 160, 60, 0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, 160 * p + 40, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255, 220, 160, ${0.8 * (1 - p)})`; ctx.lineWidth = 6 * (1 - p) + 1; ctx.beginPath(); ctx.arc(b.x, b.y, 220 * p + 20, 0, 7); ctx.stroke();
+  }
+  for (const p of fires) {   // yellow -> orange -> red as it burns out
+    const c = p.life > 0.66 ? '255, 220, 90' : p.life > 0.33 ? '255, 130, 40' : '200, 50, 30';
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, `rgba(${c}, ${p.life})`); g.addColorStop(1, `rgba(${c}, 0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+// Snowballs only hit Santa's sleigh (they pass through the reindeer), so a long team can still dodge them.
+function sleighBox() {
+  if (!team.list) return santaBox();
+  const k = santaH() / team.list[team.left].naturalHeight, top = santaDrawY() - santaH(), l = santaLeft();
+  const w = team.sl.naturalWidth * k, t = top + team.sleighY * k, h = team.sl.naturalHeight * k;
+  return { l: l + w * 0.1, r: l + w * 0.9, t: t + h * 0.25, b: t + h * 0.95 };   // the visible sleigh and Santa, not the empty top of the picture
+}
+// Snowball: a plain white circle with a faint outline so it shows against the snow
+function drawSnowball(x, y, r, alpha = 1) {
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(120, 140, 170, 0.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+// Old machine gun (only drawn if elves.guns is set in sprites.js; not used any more)
+function drawElfGun(el, x, y, h, alpha) {
+  const tx = santaLeft() + santaW() * 0.5, ty = santaDrawY() - santaH() * 0.5, a = Math.atan2(ty - y, tx - x), L = h * 0.5;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(a); if (Math.cos(a) < 0) ctx.scale(1, -1);
+  ctx.fillStyle = '#2a2a2e'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-L * 0.25, -h * 0.045, L * 0.75, h * 0.09); ctx.strokeRect(-L * 0.25, -h * 0.045, L * 0.75, h * 0.09);   // body
+  ctx.fillRect(L * 0.5, -h * 0.02, L * 0.5, h * 0.04);                                                                     // barrel
+  ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-L * 0.45, -h * 0.03, L * 0.22, h * 0.08);                                       // wooden stock
+  ctx.fillStyle = '#2a2a2e'; ctx.fillRect(L * 0.05, h * 0.04, L * 0.12, h * 0.12);                                         // magazine
+  if (el.flashT > 0) { ctx.fillStyle = 'rgba(255, 220, 90, 0.95)'; ctx.beginPath();                                       // muzzle flash
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? h * 0.05 : h * 0.13, t = i / 10 * Math.PI * 2; ctx.lineTo(L * 1.05 + Math.cos(t) * r, Math.sin(t) * r); } ctx.fill(); }
+  ctx.restore();
+}
+
 
 // ------------------------------------------------------------
 // Levels. Land levelUpEvery gifts in chimneys to go up. A level-up shows the LEVEL N! picture
@@ -727,11 +910,12 @@ function update(dt, realDt) {
   if (state === 'play') {
     cooldown -= dt;
     // Santa movement
-    const m = moveInput();
+    const m = santa.dead ? { x: 0, y: 0 } : moveInput();
     santa.x += m.x * (S.speed ?? 360) * realDt; santa.y += m.y * (S.speed ?? 360) * realDt;
     if (santa.safeT > 0) santa.safeT -= realDt;
     // Level pause, then ease up to the level's speed
-    if (breakT > 0) breakT -= realDt;
+    if (santa.dead) speed = Math.max(0, speed - speed * Math.min(1, realDt * 1.2));   // no reindeer: the town slows to a stop
+    else if (breakT > 0) breakT -= realDt;
     else speed += (levelCfg().speed - speed) * Math.min(1, realDt * 2);
     // Obstacle timing
     if (breakT <= 0 && (avoidT -= realDt) <= 0) {
@@ -741,6 +925,7 @@ function update(dt, realDt) {
     }
   }
   clampSanta();
+  updateLulz(dt, realDt, move);
 
   for (const hs of houses) { hs.x -= move * dt; if (hs.fade != null) hs.fade -= realDt; if (hs.cheerT > 0) hs.cheerT -= realDt; }
   houses = houses.filter(hs => hs.x + hs.w / 2 > -80 && !(hs.fade != null && hs.fade <= 0));
@@ -794,7 +979,7 @@ function update(dt, realDt) {
     if (o.hit) { o.vy += 900 * dt; o.y += o.vy * dt; o.x -= move * 0.5 * dt; o.rot += o.vr * dt; continue; }
     o.x -= ((o.type.speed ?? 150) + move * 0.5) * dt;
     o.y = o.mid + Math.sin(o.t * (o.type.waveRate || 0) + o.phase) * (o.type.wave || 0);
-    if (sb && santa.safeT <= 0 && overlap(sb, obstacleBox(o))) hitSanta(o);
+    if (sb && !santa.dead && santa.safeT <= 0 && overlap(sb, obstacleBox(o))) hitSanta(o);
   }
   obstacles = obstacles.filter(o => o.x + spriteW(o.type) > -50 && o.y < H + 100 && !(o.fade != null && o.fade <= 0));
 
@@ -810,7 +995,8 @@ function update(dt, realDt) {
     }
   }
 
-  if (state === 'play' && giftsLeft <= 0 && gifts.length === 0) {
+  if (state === 'play' && santa.dead) { if (endTimer >= 0 && (endTimer -= dt) <= 0) endGame('The reindeer got away!'); }
+  else if (state === 'play' && giftsLeft <= 0 && gifts.length === 0) {
     if (endTimer < 0) endTimer = 0.9;
     else if ((endTimer -= dt) <= 0) endGame();
   }
@@ -875,6 +1061,7 @@ function drawBanner() {
 }
 function draw() {
   ctx.setTransform(uiScale, 0, 0, uiScale, 0, 0);
+  if (shakeT > 0) ctx.translate(rand(-1, 1) * shakeT * 22, rand(-1, 1) * shakeT * 22);   // lulz: explosion shake
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   PALETTE.sky.forEach(s => sky.addColorStop(s.stop, s.color));
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -917,11 +1104,22 @@ function draw() {
   const E = CFG.elves;
   if (E) for (const hs of houses) for (const el of hs.elves || []) {
     const alpha = hs.fade != null ? Math.max(0, hs.fade / HOUSE_FADE) : 1, c = hs.cheerT > 0 ? 1 - hs.cheerT : -1;
-    const b = el.backflip && c < 0 ? ((time + el.phase) % el.every) / (E.flipTime ?? 0.7) : 2;   // 0..1 while doing a backflip
-    let hop = Math.abs(Math.sin(time * el.rate + el.phase)) * (E.hop ?? 10), rot = Math.sin(time * el.rate + el.phase) * 0.08;
-    if (c >= 0) { hop += Math.sin(c * Math.PI) * (E.cheer ?? 55); rot = c * Math.PI * 2; }
-    else if (b < 1) { hop = Math.sin(b * Math.PI) * (E.flipHeight ?? 60); rot = -el.dir * b * Math.PI * 2; }
-    drawSprite(E, hs.x + el.dx, GROUND + 16 - hop, { frame: time * (E.fps || 8) + el.phase, flip: b < 1 ? el.dir > 0 : Math.sin(time * 1.3 + el.phase) > 0, rot, alpha });
+    // The elf strip is a whole jump (crouch, rise, peak, come down) with the height drawn into the art,
+    // so dancing just plays the frames in order. Backflips, cheer spins and snowball wind-ups hold
+    // frame 1 until the elf lands, then the jump starts again from frame 1.
+    const fps = E.fps || 8, nF = (ready(E) && IMG[E.file].frames) || 4, L = nF / fps, ft = E.flipTime ?? 0.7;
+    let frame, hop = 0, rot = 0, mirror = Math.sin(time * 1.3 + el.phase) > 0;
+    if (el.windT > 0) frame = 0;
+    else if (c >= 0) { frame = 0; hop = Math.sin(c * Math.PI) * (E.cheer ?? 55); rot = c * Math.PI * 2; }
+    else if (el.backflip) {
+      el.cycles ??= Math.max(1, Math.round((el.every - ft) / L));   // whole jumps between flips, so a flip starts as a jump lands
+      const cyc = (time + el.phase) % (ft + el.cycles * L);
+      if (cyc < ft) { const b = cyc / ft; frame = 0; hop = Math.sin(b * Math.PI) * (E.flipHeight ?? 60); rot = -el.dir * b * Math.PI * 2; mirror = el.dir > 0; }
+      else frame = Math.floor((cyc - ft) * fps);
+    } else frame = Math.floor(time * fps + el.phase * nF);
+    drawSprite(E, hs.x + el.dx, GROUND + 16 - hop, { frame, flip: mirror, rot, alpha });
+    if (E.guns) drawElfGun(el, hs.x + el.dx, GROUND + 16 - hop - E.h * 0.45, E.h, alpha);
+    if (el.windT > 0) drawSnowball(hs.x + el.dx, GROUND + 16 - E.h * 0.8 - (E.snowballs?.size ?? 8), (E.snowballs?.size ?? 8), alpha);   // held over its head, about to throw
   }
 
   ctx.fillStyle = PALETTE.smoke;
@@ -936,8 +1134,9 @@ function draw() {
   const sy = santaDrawY(), sh = santaH();
   if (CFG.dropLine && state === 'play' && giftsLeft > 0) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.moveTo(santa.x, sy + 10); ctx.lineTo(santa.x, GROUND); ctx.stroke(); ctx.setLineDash([]); }
   const blink = santa.safeT > 0 && Math.floor(santa.safeT * 10) % 2 === 0 ? 0.3 : 1;
-  drawSprite(S, santaLeft() + santaW() / 2, sy, { h: sh, frame: time * (S.fps || 10), alpha: blink });
+  if (!santa.dead) drawSprite(S, santaLeft() + santaW() / 2, sy, { h: sh, frame: time * (S.fps || 10), alpha: blink });
   drawNoseGlow(sy, sh, blink);
+  drawLulz();
 
   // Obstacles, and the flashing warnings at the right edge before they arrive
   for (const o of obstacles) drawSprite(o.type, o.x, o.y + o.type.h / 2, { frame: o.t * (o.type.fps || 8), rot: o.rot, alpha: o.fade != null ? Math.max(0, o.fade / HOUSE_FADE) : 1 });
